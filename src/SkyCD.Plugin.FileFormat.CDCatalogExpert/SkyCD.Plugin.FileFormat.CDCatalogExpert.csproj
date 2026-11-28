@@ -11,9 +11,9 @@
         <AssemblyTitle>CD Catalog Expert</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <PackageId>SkyCD.Plugin.FileFormat.CDCatalogExpert</PackageId>
-        <Description>Open and save CD Catalog Expert 9.x catalogs (.zdc). Original application https://www.zero2000.com/cd-catalog-expert/features.html</Description>
+        <Description>Open and save CD Catalog Expert 9.x catalogs (.zdc).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseFile>LICENSE</PackageLicenseFile>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.CDCatalogExpert</PackageProjectUrl>
