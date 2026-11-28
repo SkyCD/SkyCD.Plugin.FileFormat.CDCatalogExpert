@@ -2,7 +2,7 @@
 
 Open and save CD Catalog Expert 9.x catalogs (.zdc).
 
-[Visit the CD Catalog Expert project](https://www.zero2000.com/cd-catalog-expert/features.html).
+[Visit the CD Catalog Expert project](https://www.zero2000.com/cd-catalog-expert/).
 
 ## Install and use
 
