@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Xml;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions;
-using SkyCD.Plugin.EncodingProfiles;
+using SkyCD.Text.Encodings;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 
 namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
