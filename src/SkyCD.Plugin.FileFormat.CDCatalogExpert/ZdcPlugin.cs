@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Export;
@@ -25,7 +29,7 @@ namespace SkyCD.Plugin.FileFormat.CDCatalogExpert;
 /// with <see cref="ZdcEncryptionNotSupportedException"/> instead of emitting
 /// corrupt data.
 /// </remarks>
-public sealed class ZdcPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability, IDataLossAwareFileFormatCapability
+public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -36,13 +40,24 @@ public sealed class ZdcPlugin : IFileFormatPluginCapability, IContentAwareFileFo
             CanRead: true,
             CanWrite: true);
 
-    public bool PreservesCatalogScope => false;
+    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken = default)
+    {
+        var entries = new List<FileFormatDataLossEntry>();
+        await foreach (var record in records.WithCancellation(cancellationToken))
+        {
+            var properties = record.Properties.ToDictionary(static pair => pair.Key,
+                static pair => Convert.ToString(pair.Value, CultureInfo.InvariantCulture), StringComparer.Ordinal);
+            entries.Add(new FileFormatDataLossEntry(record.Id, record.ParentId, record.Name, record.Kind.ToString(),
+                record.Size, record.Status, properties)
+            { ContentsState = record.ContentsState.ToString() });
+        }
 
-    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
+        return FileFormatDataLossAssessmentBuilder.AssessEntries(
+            new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], CultureInfo.CurrentUICulture.Name),
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
-            FileFormatEntryFieldSupport.Properties));
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size | FileFormatEntryFieldSupport.Properties);
+    }
 
     /// <summary>
     /// Claims a stream only when the file name carries the <c>.zdc</c>
@@ -121,96 +136,48 @@ public sealed class ZdcPlugin : IFileFormatPluginCapability, IContentAwareFileFo
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            request.Progress?.Report(10);
-            var database = await Task.Run(() => ZdcReader.Read(request.Source, cancellationToken), cancellationToken);
-            request.Progress?.Report(50);
-
-            var parsed = await Task.Run(
-                () => ZdcCatalogParser.Read(database, cancellationToken),
-                cancellationToken);
-            request.Progress?.Report(80);
-
-            var fileStem = Path.GetFileNameWithoutExtension(
-                request.FileName ?? request.SourcePath ?? "CD Catalog Expert");
-            var document = ZdcCatalogMapper.BuildRows(parsed, database, fileStem);
-            request.Progress?.Report(100);
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = document
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
     }
 
-    public async Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string path,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        try
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var source = File.OpenRead(path);
+        var document = await Task.Run(() => ReadDocument(source, Path.GetFileName(path), cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        foreach (var row in document.Rows)
         {
-            var rows = ResolveRows(request.Payload);
-            request.Progress?.Report(20);
-            var fileStem = Path.GetFileNameWithoutExtension(request.FileName ?? string.Empty);
-            var database = await Task.Run(
-                () => ZdcCatalogMapper.ToDatabase(rows, fileStem),
-                cancellationToken);
-            request.Progress?.Report(60);
-            await Task.Run(() => ZdcWriter.Write(request.Target, database, cancellationToken), cancellationToken);
-            request.Progress?.Report(100);
-
-            return new FileFormatWriteResult { Success = true };
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return ZdcRecordProjection.Read(row);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatWriteResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        metadata["importSummary"] = document.Summary;
     }
 
-    private static IReadOnlyList<Dictionary<string, object?>> ResolveRows(object? payload)
+    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
     {
-        if (payload is ZdcReportDocument document)
+        var rows = new List<Dictionary<string, object?>>();
+        await foreach (var record in records.WithCancellation(cancellationToken))
         {
-            return document.Rows;
+            rows.Add(ZdcRecordProjection.Write(record));
         }
 
-        if (payload is IReadOnlyList<Dictionary<string, object?>> rows)
-        {
-            return rows;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var database = ZdcCatalogMapper.ToDatabase(rows, Path.GetFileNameWithoutExtension(destinationPath));
+        await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await Task.Run(() => ZdcWriter.Write(target, database, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return target.Length;
+    }
 
-        if (payload is List<Dictionary<string, object?>> mutable)
-        {
-            return mutable;
-        }
-
-        throw new ZdcCorruptException("write payload must be a CD Catalog Expert report document or node row list.");
+    private static ZdcReportDocument ReadDocument(Stream source, string fileName, CancellationToken cancellationToken)
+    {
+        var database = ZdcReader.Read(source, cancellationToken);
+        var parsed = ZdcCatalogParser.Read(database, cancellationToken);
+        return ZdcCatalogMapper.BuildRows(parsed, database, Path.GetFileNameWithoutExtension(fileName));
     }
 
     private static int ReadFull(Stream stream, byte[] buffer)

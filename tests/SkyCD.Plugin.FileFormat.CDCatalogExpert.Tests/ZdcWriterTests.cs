@@ -92,13 +92,7 @@ public sealed class ZdcWriterTests
         };
 
         using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = target,
-            FormatId = ZdcFixture.FormatId,
-            Payload = rows
-        });
-        Assert.True(write.Success, write.Error);
+        await ZdcFixture.WriteReportAsync(plugin, target, rows);
 
         target.Position = 0;
         var restored = ZdcReader.Read(target);
@@ -113,24 +107,13 @@ public sealed class ZdcWriterTests
     public async Task RoundTrip_PluginReadWrite_PreservesHierarchyAndMetadata()
     {
         using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
-        var read = await plugin.ReadAsync(ZdcFixture.ReadRequest(source));
-        Assert.True(read.Success);
-        var document = Assert.IsType<ZdcReportDocument>(read.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, source);
 
         using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = target,
-            FormatId = ZdcFixture.FormatId,
-            Payload = document,
-            FileName = "catalog.zdc"
-        });
-        Assert.True(write.Success, write.Error);
+        await ZdcFixture.WriteReportAsync(plugin, target, document, "catalog.zdc");
 
         target.Position = 0;
-        var reread = await plugin.ReadAsync(ZdcFixture.ReadRequest(target));
-        Assert.True(reread.Success);
-        var redocument = Assert.IsType<ZdcReportDocument>(reread.Payload);
+        var redocument = await ZdcFixture.ReadReportAsync(plugin, target);
         Assert.Equal(document.Rows.Count, redocument.Rows.Count);
         for (var i = 0; i < document.Rows.Count; i++)
         {
@@ -149,23 +132,12 @@ public sealed class ZdcWriterTests
     public async Task WriteAsync_SameRowsTwice_IsByteIdentical()
     {
         using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
-        var read = await plugin.ReadAsync(ZdcFixture.ReadRequest(source));
-        var document = Assert.IsType<ZdcReportDocument>(read.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, source);
 
         using var first = new MemoryStream();
         using var second = new MemoryStream();
-        Assert.True((await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = first,
-            FormatId = ZdcFixture.FormatId,
-            Payload = document
-        })).Success);
-        Assert.True((await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = second,
-            FormatId = ZdcFixture.FormatId,
-            Payload = document
-        })).Success);
+        await ZdcFixture.WriteReportAsync(plugin, first, document);
+        await ZdcFixture.WriteReportAsync(plugin, second, document);
         Assert.Equal(first.ToArray(), second.ToArray());
     }
 
@@ -185,30 +157,26 @@ public sealed class ZdcWriterTests
         };
 
         using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = target,
-            FormatId = ZdcFixture.FormatId,
-            Payload = rows
-        });
-        Assert.False(write.Success);
-        Assert.Contains("Windows-1252", write.Error);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => ZdcFixture.WriteReportAsync(plugin, target, rows));
+        Assert.Contains("Windows-1252", error.Message);
     }
 
     private static Dictionary<string, object?> Properties(Dictionary<string, object?> row) =>
         Assert.IsType<Dictionary<string, object?>>(row["properties"]);
 
     [Fact]
-    public async Task WriteAsync_InvalidPayload_ReturnsFailure()
+    public async Task WriteAsync_RefusesToOverwriteAnExistingFile()
     {
-        using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        var path = Path.GetTempFileName();
+        try
         {
-            Target = target,
-            FormatId = ZdcFixture.FormatId,
-            Payload = 42
-        });
-        Assert.False(write.Success);
-        Assert.NotEmpty(write.Error ?? string.Empty);
+            await Assert.ThrowsAnyAsync<IOException>(() => plugin.WriteAsync(path,
+                AsyncEnumerable.Empty<SkyCD.SDK.Capabilities.Catalog.CatalogRecord>()));
+            Assert.Empty(await File.ReadAllBytesAsync(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

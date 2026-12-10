@@ -558,15 +558,14 @@ public sealed class ZdcNegativeTests
         using var source = new CancellationTokenSource();
         source.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => plugin.ReadAsync(ZdcFixture.ReadRequest(stream), source.Token));
+            () => ZdcFixture.ReadReportAsync(plugin, stream, cancellationToken: source.Token));
     }
 
     [Fact]
     public async Task ReadAsync_CorruptContainer_ReturnsFailure()
     {
         using var stream = ZdcFixture.StreamOf("not a catalog"u8.ToArray());
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Error ?? string.Empty);
+        var result = await Assert.ThrowsAnyAsync<Exception>(() => ZdcFixture.ReadReportAsync(plugin, stream));
+        Assert.NotEmpty(result.Message ?? string.Empty);
     }
 }

@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -53,9 +55,7 @@ public sealed class ZdcCheckedInFixtureTests
         }
 
         using var readStream = ZdcFixture.StreamOf(bytes);
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(readStream, "sample.zdc"));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, readStream, "sample.zdc");
         Assert.Contains(document.Rows, r => r["name"]?.ToString() == "Sample Catalog");
         Assert.Equal(2, document.Rows.Count(r => r["kind"]?.ToString() == "media"));
     }
@@ -82,9 +82,7 @@ public sealed class ZdcCheckedInFixtureTests
         var expected = expectation.RootElement;
 
         using var stream = ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath(containerName)));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream, containerName));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream, containerName);
 
         var catalog = Assert.Single(document.Rows, r => Kind(r) == "catalog");
         Assert.Equal(expected.GetProperty("catalogName").GetString(), catalog["name"]?.ToString());
@@ -97,7 +95,10 @@ public sealed class ZdcCheckedInFixtureTests
             var props = Assert.IsType<Dictionary<string, object?>>(actual["properties"]);
             foreach (var field in expectedMedia.GetProperty("fields").EnumerateObject())
             {
-                Assert.Equal(field.Value.GetString(), props[field.Name]?.ToString());
+                var value = field.Name == KnownPropertyKeys.ItemLocation
+                    ? props.GetItemLocation()?.Name
+                    : props[field.Name]?.ToString();
+                Assert.Equal(field.Value.GetString(), value);
             }
         }
 
@@ -142,18 +143,16 @@ public sealed class ZdcCheckedInFixtureTests
     public async Task ReadAsync_MalformedFixture_ReturnsFailure(string containerName, string expectedError)
     {
         using var stream = ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath(containerName)));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream, Path.GetFileName(containerName)));
-        Assert.False(result.Success);
-        Assert.Contains(expectedError, result.Error);
+        var result = await Assert.ThrowsAnyAsync<Exception>(() => ZdcFixture.ReadReportAsync(plugin, stream, Path.GetFileName(containerName)));
+        Assert.Contains(expectedError, result.Message);
     }
 
     [Fact]
     public async Task ReadAsync_CorruptContainerFixture_ReturnsFailure()
     {
         using var stream = ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath("malformed/corrupt-container.zdc")));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream, "corrupt-container.zdc"));
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Error ?? string.Empty);
+        var result = await Assert.ThrowsAnyAsync<Exception>(() => ZdcFixture.ReadReportAsync(plugin, stream, "corrupt-container.zdc"));
+        Assert.NotEmpty(result.Message ?? string.Empty);
     }
 
     private static string? Kind(Dictionary<string, object?> row) =>

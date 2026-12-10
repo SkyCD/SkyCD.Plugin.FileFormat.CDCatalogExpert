@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -60,7 +62,6 @@ public static class ZdcCatalogMapper
     internal const string CoverMemberKey = "ZdcCoverMember";
     internal const string CoverKey = "ZdcCover";
     internal const string KeywordsKey = "ZdcKeywords";
-    internal const string StorageLocationKey = "ZdcStorageLocation";
     internal const string IndexCodeKey = "ZdcIndexCode";
     internal const string BarcodeKey = "ZdcBarcode";
     internal const string RatingKey = "ZdcRating";
@@ -201,7 +202,10 @@ public static class ZdcCatalogMapper
         SetIfNotEmpty(properties, ScanFlagGKey, disc.ScanFlagG);
         SetIfNotEmpty(properties, CoverMemberKey, disc.CoverMemberName);
         SetIfNotEmpty(properties, KeywordsKey, disc.Keywords);
-        SetIfNotEmpty(properties, StorageLocationKey, disc.StorageLocation);
+        if (!string.IsNullOrWhiteSpace(disc.StorageLocation))
+        {
+            properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = disc.StorageLocation };
+        }
         SetIfNotEmpty(properties, IndexCodeKey, disc.IndexCode);
         SetIfNotEmpty(properties, BarcodeKey, disc.Barcode);
         SetIfNotEmpty(properties, RatingKey, disc.Rating);
@@ -742,7 +746,7 @@ public static class ZdcCatalogMapper
         disc.ScanFlagG = ReadString(properties, ScanFlagGKey);
         disc.CoverMemberName = ReadString(properties, CoverMemberKey);
         disc.Keywords = ReadString(properties, KeywordsKey);
-        disc.StorageLocation = ReadString(properties, StorageLocationKey);
+        disc.StorageLocation = properties.GetItemLocation()?.Name;
         disc.IndexCode = ReadString(properties, IndexCodeKey);
         disc.Barcode = ReadString(properties, BarcodeKey);
         disc.Rating = ReadString(properties, RatingKey);
