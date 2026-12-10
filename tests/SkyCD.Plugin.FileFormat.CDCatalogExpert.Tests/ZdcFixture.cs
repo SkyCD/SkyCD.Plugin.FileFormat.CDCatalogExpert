@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using System.Text;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Export;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
@@ -142,15 +145,57 @@ public static class ZdcFixture
 
     public static MemoryStream StreamOf(byte[] bytes) => new(bytes, writable: false);
 
-    public static FileFormatReadRequest ReadRequest(Stream source, string fileName = "catalog.zdc")
+    public static async Task<ZdcReportDocument> ReadReportAsync(ZdcPlugin plugin, Stream source,
+        string fileName = "catalog.zdc", CancellationToken cancellationToken = default)
     {
-        return new FileFormatReadRequest
+        var directory = Directory.CreateTempSubdirectory("skycd-zdc-tests");
+        try
         {
-            Source = source,
-            FormatId = FormatId,
-            FileName = fileName,
-            SourcePath = fileName
-        };
+            var path = Path.Combine(directory.FullName, fileName);
+            await using (var file = File.Create(path))
+            {
+                await source.CopyToAsync(file, cancellationToken);
+            }
+
+            var result = plugin.ReadAsync(path, cancellationToken);
+            var rows = new List<Dictionary<string, object?>>();
+            await foreach (var record in result.Records.WithCancellation(cancellationToken))
+            {
+                rows.Add(ZdcRecordProjection.Write(record));
+            }
+
+            return new ZdcReportDocument(rows, (ZdcImportSummary)result.Metadata["importSummary"]!);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    public static async Task WriteReportAsync(ZdcPlugin plugin, Stream target,
+        IReadOnlyList<Dictionary<string, object?>> rows, string fileName = "catalog.zdc")
+    {
+        var directory = Directory.CreateTempSubdirectory("skycd-zdc-tests");
+        try
+        {
+            var path = Path.Combine(directory.FullName, fileName);
+            await plugin.WriteAsync(path, ReadRecordsAsync());
+            await using var file = File.OpenRead(path);
+            await file.CopyToAsync(target);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+
+        async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync()
+        {
+            await Task.CompletedTask;
+            foreach (var row in rows)
+            {
+                yield return ZdcRecordProjection.Read(row);
+            }
+        }
     }
 
     public static byte[] Mutate(byte[] source, Action<byte[]> mutate)

@@ -1,3 +1,5 @@
+using System;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,9 +20,7 @@ public sealed class ZdcReaderTests
     public async Task ReadAsync_SampleDatabase_RebuildsCatalogHierarchy()
     {
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream);
         Assert.Equal(8, document.Rows.Count);
 
         var catalog = Assert.Single(document.Rows, r => r["properties"] is Dictionary<string, object?> p &&
@@ -52,9 +52,7 @@ public sealed class ZdcReaderTests
     public async Task ReadAsync_SampleDatabase_PreservesRawDiscFields()
     {
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream);
 
         var disc = document.Rows.First(r => r["name"]?.ToString() == "Disc A");
         var props = Assert.IsType<Dictionary<string, object?>>(disc["properties"]);
@@ -73,7 +71,7 @@ public sealed class ZdcReaderTests
         Assert.Equal("0", props["ZdcScanFlagB"]?.ToString());
         Assert.Equal("1", props["ZdcScanFlagG"]?.ToString());
         Assert.Equal("games, retro", props["ZdcKeywords"]?.ToString());
-        Assert.Equal("Shelf 1", props["ZdcStorageLocation"]?.ToString());
+        Assert.Equal("Shelf 1", props.GetItemLocation()?.Name);
         Assert.Equal("IDX-1", props["ZdcIndexCode"]?.ToString());
         Assert.Equal("0001234567890", props["ZdcBarcode"]?.ToString());
         Assert.Equal("5", props["ZdcRating"]?.ToString());
@@ -106,9 +104,7 @@ public sealed class ZdcReaderTests
             }
         };
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(database));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream);
 
         Assert.Contains(
             document.Summary.SkippedReasons,
@@ -124,9 +120,7 @@ public sealed class ZdcReaderTests
     public async Task ReadAsync_SampleDatabase_PreservesTreeFieldsAndCover()
     {
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream);
 
         var readme = document.Rows.First(r => r["name"]?.ToString() == "readme.txt");
         Assert.Equal("5", readme["sizeBytes"]?.ToString());
@@ -224,9 +218,7 @@ public sealed class ZdcReaderTests
     {
         var bytes = ZdcFixture.Serialize(ZdcFixture.SampleDatabase());
         using var stream = new NonSeekableStream(new MemoryStream(bytes));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<ZdcReportDocument>(result.Payload);
+        var document = await ZdcFixture.ReadReportAsync(plugin, stream);
         Assert.Equal(8, document.Rows.Count);
     }
 
@@ -242,9 +234,8 @@ public sealed class ZdcReaderTests
         };
 
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(database));
-        var result = await plugin.ReadAsync(ZdcFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("missing disc-tree member", result.Error);
+        var result = await Assert.ThrowsAnyAsync<Exception>(() => ZdcFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("missing disc-tree member", result.Message);
     }
 
     private sealed class NonSeekableStream(Stream inner) : Stream

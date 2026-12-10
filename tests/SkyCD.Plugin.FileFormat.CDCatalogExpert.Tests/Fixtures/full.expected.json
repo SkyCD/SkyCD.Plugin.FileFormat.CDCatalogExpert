@@ -25,7 +25,7 @@
         "ZdcScanFlagG": "1",
         "ZdcCoverMember": "full-cover.jpg",
         "ZdcKeywords": "games, retro",
-        "ZdcStorageLocation": "Shelf 1",
+        "skycd.item_location": "Shelf 1",
         "ZdcIndexCode": "IDX-1",
         "ZdcBarcode": "0001234567890",
         "ZdcRating": "5"
