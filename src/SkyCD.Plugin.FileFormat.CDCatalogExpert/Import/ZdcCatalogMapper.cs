@@ -305,12 +305,6 @@ public static class ZdcCatalogMapper
 
     private static void AddMembers(ZdcDatabase database, ZdcCatalog catalog)
     {
-        database.Members.Add(new ZdcMember
-        {
-            FileName = ZdcFormat.IndexMemberName,
-            Payload = ZdcCatalogXmlWriter.WriteIndex(catalog)
-        });
-
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ZdcFormat.IndexMemberName
@@ -350,6 +344,12 @@ public static class ZdcCatalogMapper
                     Payload = disc.Cover
                 });
             }
+        });
+
+        database.Members.Insert(0, new ZdcMember
+        {
+            FileName = ZdcFormat.IndexMemberName,
+            Payload = ZdcCatalogXmlWriter.WriteIndex(catalog)
         });
     }
 
