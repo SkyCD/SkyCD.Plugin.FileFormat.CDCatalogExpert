@@ -97,7 +97,7 @@ public sealed class ZdcCheckedInFixtureTests
             foreach (var field in expectedMedia.GetProperty("fields").EnumerateObject())
             {
                 var value = field.Name == KnownPropertyKeys.ItemLocation
-                    ? props.GetItemLocation()?.Name
+                    ? (props.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name
                     : props[field.Name]?.ToString();
                 Assert.Equal(field.Value.GetString(), value);
             }

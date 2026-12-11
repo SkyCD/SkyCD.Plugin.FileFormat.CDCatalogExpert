@@ -740,7 +740,7 @@ public static class ZdcCatalogMapper
         disc.ScanFlagG = ReadString(properties, ScanFlagGKey);
         disc.CoverMemberName = ReadString(properties, CoverMemberKey);
         disc.Keywords = ReadString(properties, KeywordsKey);
-        disc.StorageLocation = properties.GetItemLocation()?.Name;
+        disc.StorageLocation = (properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name;
         disc.IndexCode = ReadString(properties, IndexCodeKey);
         disc.Barcode = ReadString(properties, BarcodeKey);
         disc.Rating = ReadString(properties, RatingKey);
