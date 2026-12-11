@@ -1,4 +1,4 @@
-using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Properties;
 using System;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
