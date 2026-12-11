@@ -158,10 +158,10 @@ public static class ZdcFixture
             }
 
             var result = plugin.ReadAsync(path, cancellationToken);
-            var rows = new List<Dictionary<string, object?>>();
+            var rows = new List<CatalogRecord>();
             await foreach (var record in result.Records.WithCancellation(cancellationToken))
             {
-                rows.Add(ZdcRecordProjection.Write(record));
+                rows.Add(record);
             }
 
             return new ZdcReportDocument(rows, (ZdcImportSummary)result.Metadata["importSummary"]!);
@@ -173,7 +173,7 @@ public static class ZdcFixture
     }
 
     public static async Task WriteReportAsync(ZdcPlugin plugin, Stream target,
-        IReadOnlyList<Dictionary<string, object?>> rows, string fileName = "catalog.zdc")
+        IReadOnlyList<CatalogRecord> rows, string fileName = "catalog.zdc")
     {
         var directory = Directory.CreateTempSubdirectory("skycd-zdc-tests");
         try
@@ -193,7 +193,7 @@ public static class ZdcFixture
             await Task.CompletedTask;
             foreach (var row in rows)
             {
-                yield return ZdcRecordProjection.Read(row);
+                yield return row;
             }
         }
     }

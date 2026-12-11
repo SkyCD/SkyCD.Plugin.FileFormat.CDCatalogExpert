@@ -21,27 +21,26 @@ public sealed class ZdcReaderTests
     {
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
-        Assert.Equal(8, document.Rows.Count);
+        Assert.Equal(8, document.Records.Count);
 
-        var catalog = Assert.Single(document.Rows, r => r["properties"] is Dictionary<string, object?> p &&
-            p.TryGetValue("ZdcNodeKind", out var kind) && kind?.ToString() == "catalog");
-        Assert.Equal("Sample Catalog", catalog["name"]?.ToString());
-        Assert.Equal("folder", catalog["kind"]?.ToString());
-        Assert.Null(catalog["parentId"]);
+        var catalog = Assert.Single(document.Records, r => r.Properties.TryGetValue("ZdcNodeKind", out var kind) && kind?.ToString() == "catalog");
+        Assert.Equal("Sample Catalog", catalog.Name);
+        Assert.Equal(CatalogRecordKind.Folder, catalog.Kind);
+        Assert.Null(catalog.ParentId);
 
-        var groups = document.Rows.Where(r => r["kind"]?.ToString() == "folder" && r["parentId"] is not null).ToList();
-        var games = Assert.Single(groups, g => g["name"]?.ToString() == "Games");
-        Assert.Equal(catalog["nodeId"], games["parentId"]);
+        var groups = document.Records.Where(r => r.Kind == CatalogRecordKind.Folder && r.ParentId is not null).ToList();
+        var games = Assert.Single(groups, g => g.Name == "Games");
+        Assert.Equal(catalog.Id, games.ParentId);
 
-        var media = document.Rows.Where(r => r["kind"]?.ToString() == "media").ToList();
+        var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(2, media.Count);
-        Assert.All(media, m => Assert.Equal(games["nodeId"], m["parentId"]));
+        Assert.All(media, m => Assert.Equal(games.Id, m.ParentId));
 
-        var files = document.Rows.Where(r => r["kind"]?.ToString() == "file").ToList();
+        var files = document.Records.Where(r => r.Kind == CatalogRecordKind.File).ToList();
         Assert.Equal(2, files.Count);
-        Assert.Contains(files, f => f["name"]?.ToString() == "readme.txt");
-        Assert.Contains(files, f => f["name"]?.ToString() == "file-6ba7b810.txt");
-        Assert.Single(document.Rows, r => r["name"]?.ToString() == "Empty" && r["kind"]?.ToString() == "folder");
+        Assert.Contains(files, f => f.Name == "readme.txt");
+        Assert.Contains(files, f => f.Name == "file-6ba7b810.txt");
+        Assert.Single(document.Records, r => r.Name == "Empty" && r.Kind == CatalogRecordKind.Folder);
 
         Assert.Equal(7, document.Summary.ImportedRecordsCount);
         Assert.Equal(7, document.Summary.TotalRecordsRead);
@@ -54,8 +53,8 @@ public sealed class ZdcReaderTests
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
 
-        var disc = document.Rows.First(r => r["name"]?.ToString() == "Disc A");
-        var props = Assert.IsType<Dictionary<string, object?>>(disc["properties"]);
+        var disc = document.Records.First(r => r.Name == "Disc A");
+        var props = disc.Properties;
         Assert.Equal("{3f2504e0-4f89-11d3-9a0c-0305e82c3301}", props["ZdcDiscGuid"]?.ToString());
         Assert.Equal("D:\\", props["ZdcSourcePath"]?.ToString());
         Assert.Equal("1700000001", props["ZdcCreated"]?.ToString());
@@ -77,8 +76,8 @@ public sealed class ZdcReaderTests
         Assert.Equal("5", props["ZdcRating"]?.ToString());
         Assert.Equal("disc", props["ZdcNodeKind"]?.ToString());
 
-        var unavailable = document.Rows.First(r => r["name"]?.ToString() == "Disc B");
-        var unavailableProps = Assert.IsType<Dictionary<string, object?>>(unavailable["properties"]);
+        var unavailable = document.Records.First(r => r.Name == "Disc B");
+        var unavailableProps = unavailable.Properties;
         Assert.Equal("-1", unavailableProps["ZdcCapacity"]?.ToString());
         Assert.Equal("-1", unavailableProps["ZdcFreeSpace"]?.ToString());
 
@@ -122,21 +121,21 @@ public sealed class ZdcReaderTests
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
 
-        var readme = document.Rows.First(r => r["name"]?.ToString() == "readme.txt");
-        Assert.Equal("5", readme["sizeBytes"]?.ToString());
-        var treeProps = Assert.IsType<Dictionary<string, object?>>(readme["properties"]);
+        var readme = document.Records.First(r => r.Name == "readme.txt");
+        Assert.Equal(5, readme.Size);
+        var treeProps = readme.Properties;
         Assert.Equal("32", treeProps["ZdcAttributes"]?.ToString());
         Assert.Equal("Read me", treeProps["ZdcDescription"]?.ToString());
         Assert.Equal("file", treeProps["ZdcNodeKind"]?.ToString());
 
-        var folder = document.Rows.First(r => r["name"]?.ToString() == "Folder");
-        var folderProps = Assert.IsType<Dictionary<string, object?>>(folder["properties"]);
+        var folder = document.Records.First(r => r.Name == "Folder");
+        var folderProps = folder.Properties;
         Assert.Equal("16", folderProps["ZdcAttributes"]?.ToString());
         Assert.Equal("1700000005", folderProps["ZdcTimestampB"]?.ToString());
         Assert.Equal("directory", folderProps["ZdcNodeKind"]?.ToString());
 
-        var disc = document.Rows.First(r => r["name"]?.ToString() == "Disc A");
-        var discProps = Assert.IsType<Dictionary<string, object?>>(disc["properties"]);
+        var disc = document.Records.First(r => r.Name == "Disc A");
+        var discProps = disc.Properties;
         var cover = System.Convert.FromBase64String(discProps["ZdcCover"]?.ToString() ?? string.Empty);
         Assert.Equal(ZdcFixture.MinimalJpeg(), cover);
         Assert.Equal("3f2504e0-4f89-11d3-9a0c-0305e82c3301.jpg", discProps["ZdcCoverMember"]?.ToString());
@@ -219,7 +218,7 @@ public sealed class ZdcReaderTests
         var bytes = ZdcFixture.Serialize(ZdcFixture.SampleDatabase());
         using var stream = new NonSeekableStream(new MemoryStream(bytes));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
-        Assert.Equal(8, document.Rows.Count);
+        Assert.Equal(8, document.Records.Count);
     }
 
     [Fact]

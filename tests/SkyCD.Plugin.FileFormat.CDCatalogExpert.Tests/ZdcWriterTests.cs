@@ -9,6 +9,7 @@ using Xunit;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Export;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Tests;
 
@@ -71,24 +72,10 @@ public sealed class ZdcWriterTests
     [Fact]
     public async Task WriteAsync_FreshRows_WritesNeutralDefaultsAndReadsBack()
     {
-        var rows = new List<Dictionary<string, object?>>
+        var rows = new List<CatalogRecord>
         {
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                ["nodeId"] = "media:fresh",
-                ["parentId"] = null,
-                ["kind"] = "media",
-                ["name"] = "fresh",
-                ["sizeBytes"] = "0"
-            },
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                ["nodeId"] = "file:fresh/disc.xml",
-                ["parentId"] = "media:fresh",
-                ["kind"] = "file",
-                ["name"] = "disc.xml",
-                ["sizeBytes"] = "0"
-            }
+            new("media:fresh", "fresh", CatalogRecordKind.Media),
+            new("file:fresh/disc.xml", "disc.xml", CatalogRecordKind.File) { ParentId = "media:fresh" }
         };
 
         using var target = new MemoryStream();
@@ -114,17 +101,17 @@ public sealed class ZdcWriterTests
 
         target.Position = 0;
         var redocument = await ZdcFixture.ReadReportAsync(plugin, target);
-        Assert.Equal(document.Rows.Count, redocument.Rows.Count);
-        for (var i = 0; i < document.Rows.Count; i++)
+        Assert.Equal(document.Records.Count, redocument.Records.Count);
+        for (var i = 0; i < document.Records.Count; i++)
         {
-            Assert.Equal(document.Rows[i]["nodeId"], redocument.Rows[i]["nodeId"]);
-            Assert.Equal(document.Rows[i]["parentId"], redocument.Rows[i]["parentId"]);
-            Assert.Equal(document.Rows[i]["kind"], redocument.Rows[i]["kind"]);
-            Assert.Equal(document.Rows[i]["name"], redocument.Rows[i]["name"]);
-            Assert.Equal(document.Rows[i]["sizeBytes"], redocument.Rows[i]["sizeBytes"]);
+            Assert.Equal(document.Records[i].Id, redocument.Records[i].Id);
+            Assert.Equal(document.Records[i].ParentId, redocument.Records[i].ParentId);
+            Assert.Equal(document.Records[i].Kind, redocument.Records[i].Kind);
+            Assert.Equal(document.Records[i].Name, redocument.Records[i].Name);
+            Assert.Equal(document.Records[i].Size, redocument.Records[i].Size);
             Assert.Equal(
-                Properties(document.Rows[i]),
-                Properties(redocument.Rows[i]));
+                Properties(document.Records[i]),
+                Properties(redocument.Records[i]));
         }
     }
 
@@ -144,16 +131,9 @@ public sealed class ZdcWriterTests
     [Fact]
     public async Task WriteAsync_NonRepresentableCharacter_ReturnsFailure()
     {
-        var rows = new List<Dictionary<string, object?>>
+        var rows = new List<CatalogRecord>
         {
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                ["nodeId"] = "media:1",
-                ["parentId"] = null,
-                ["kind"] = "media",
-                ["name"] = "Disc \u4E2D",
-                ["sizeBytes"] = "0"
-            }
+            new("media:1", "Disc \u4E2D", CatalogRecordKind.Media)
         };
 
         using var target = new MemoryStream();
@@ -161,8 +141,8 @@ public sealed class ZdcWriterTests
         Assert.Contains("Windows-1252", error.Message);
     }
 
-    private static Dictionary<string, object?> Properties(Dictionary<string, object?> row) =>
-        Assert.IsType<Dictionary<string, object?>>(row["properties"]);
+    private static IReadOnlyDictionary<string, object?> Properties(CatalogRecord row) =>
+        row.Properties;
 
     [Fact]
     public async Task WriteAsync_RefusesToOverwriteAnExistingFile()

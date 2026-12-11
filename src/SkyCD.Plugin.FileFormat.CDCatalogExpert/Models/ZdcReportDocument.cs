@@ -1,39 +1,17 @@
 using System.Collections;
 using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 
-/// <summary>
-/// Structured document representing a CD Catalog Expert import, containing
-/// both reconstructed catalog nodes and the execution summary.
-/// </summary>
-public sealed class ZdcReportDocument : IReadOnlyList<Dictionary<string, object?>>
+public sealed record ZdcReportDocument(IReadOnlyList<CatalogRecord> Records, ZdcImportSummary Summary)
+    : IReadOnlyList<CatalogRecord>
 {
-    private readonly IReadOnlyList<Dictionary<string, object?>> rows;
+    public int Count => Records.Count;
 
-    public ZdcReportDocument(
-        IReadOnlyList<Dictionary<string, object?>> rows,
-        ZdcImportSummary summary)
-    {
-        this.rows = rows;
-        Summary = summary;
-    }
+    public CatalogRecord this[int index] => Records[index];
 
-    /// <summary>
-    /// Gets the import execution summary.
-    /// </summary>
-    public ZdcImportSummary Summary { get; }
+    public IEnumerator<CatalogRecord> GetEnumerator() => Records.GetEnumerator();
 
-    /// <summary>
-    /// Gets the reconstructed node dictionaries.
-    /// </summary>
-    public IReadOnlyList<Dictionary<string, object?>> Rows => rows;
-
-    public int Count => rows.Count;
-
-    public Dictionary<string, object?> this[int index] => rows[index];
-
-    public IEnumerator<Dictionary<string, object?>> GetEnumerator() => rows.GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => rows.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
