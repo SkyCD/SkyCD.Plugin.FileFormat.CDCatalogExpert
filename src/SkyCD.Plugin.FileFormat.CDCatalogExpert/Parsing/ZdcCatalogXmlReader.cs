@@ -103,14 +103,14 @@ public static class ZdcCatalogXmlReader
                     span.IndexOf((byte)0x90) >= 0 ||
                     span.IndexOf((byte)0x9D) >= 0)
                 {
-                    throw new ZdcFormatException("XML member contains bytes that are not valid Windows-1252.");
+                    throw new ZdcInvalidWindows1252Exception();
                 }
 
                 text = Windows1252.GetString(span);
             }
             catch (DecoderFallbackException)
             {
-                throw new ZdcFormatException("XML member contains bytes that are not valid Windows-1252.");
+                throw new ZdcInvalidWindows1252Exception();
             }
 
             var settings = new XmlReaderSettings
@@ -132,7 +132,7 @@ public static class ZdcCatalogXmlReader
             }
             catch (XmlException exception)
             {
-                throw new ZdcFormatException(exception.Message);
+                throw new ZdcXmlParseException(exception);
             }
         }
 
@@ -144,13 +144,13 @@ public static class ZdcCatalogXmlReader
             }
             catch (XmlException exception)
             {
-                throw new ZdcFormatException(exception.Message);
+                throw new ZdcXmlParseException(exception);
             }
 
             if (reader.NodeType != XmlNodeType.Element ||
                 !IsKnownElement(expected))
             {
-                throw new ZdcFormatException($"expected root element '{expected}'.");
+                throw new ZdcUnexpectedRootException(expected);
             }
 
             CountElement();
@@ -340,12 +340,12 @@ public static class ZdcCatalogXmlReader
             {
                 if (!values.TryGetValue("S", out var size) || string.IsNullOrWhiteSpace(size))
                 {
-                    throw new ZdcFormatException($"file entry '{entry.Name}' is missing required attribute 'S'.");
+                    throw new ZdcMissingFileSizeException(entry.Name);
                 }
 
                 if (!ulong.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                 {
-                    throw new ZdcFormatException($"file entry '{entry.Name}' has an invalid unsigned size '{size}'.");
+                    throw new ZdcInvalidFileSizeException(entry.Name, size);
                 }
 
                 entry.Size = size;
@@ -405,12 +405,12 @@ public static class ZdcCatalogXmlReader
             {
                 if (!reader.Read())
                 {
-                    throw new ZdcFormatException("XML member ended before its root element was closed.");
+                    throw new ZdcUnclosedRootException();
                 }
             }
             catch (XmlException exception)
             {
-                throw new ZdcFormatException(exception.Message);
+                throw new ZdcXmlParseException(exception);
             }
 
             if (reader.NodeType == XmlNodeType.EndElement)
@@ -422,7 +422,7 @@ public static class ZdcCatalogXmlReader
             {
                 if (reader.Depth > ZdcFormat.MaxXmlDepth)
                 {
-                    throw new ZdcFormatException($"XML nesting exceeds the {ZdcFormat.MaxXmlDepth}-level limit.");
+                    throw new ZdcXmlDepthLimitException(ZdcFormat.MaxXmlDepth);
                 }
 
                 CountElement();
@@ -431,7 +431,7 @@ public static class ZdcCatalogXmlReader
             {
                 if (reader.Value.Length > ZdcFormat.MaxXmlTextLength)
                 {
-                    throw new ZdcFormatException("XML text value exceeds the safety limit.");
+                    throw new ZdcXmlTextLimitException();
                 }
 
                 if (!string.IsNullOrWhiteSpace(reader.Value))
@@ -462,14 +462,14 @@ public static class ZdcCatalogXmlReader
                 count++;
                 if (count > ZdcFormat.MaxAttributesPerElement)
                 {
-                    throw new ZdcFormatException($"element '{elementName}' exceeds the attribute limit.");
+                    throw new ZdcAttributeCountLimitException(elementName);
                 }
 
                 var name = reader.Name;
                 var value = reader.Value;
                 if (value.Length > ZdcFormat.MaxXmlTextLength)
                 {
-                    throw new ZdcFormatException($"attribute '{name}' on '{elementName}' exceeds the text limit.");
+                    throw new ZdcAttributeTextLimitException(name, elementName);
                 }
 
                 var isKnown = reader.NamespaceURI.Length == 0 && Array.IndexOf(knownNames, name) >= 0;
@@ -477,7 +477,7 @@ public static class ZdcCatalogXmlReader
                 {
                     if (!values.TryAdd(name, value))
                     {
-                        throw new ZdcFormatException($"element '{elementName}' has a duplicate attribute '{name}'.");
+                        throw new ZdcDuplicateAttributeException(elementName, name);
                     }
                 }
                 else
@@ -494,7 +494,7 @@ public static class ZdcCatalogXmlReader
         {
             if (!values.TryGetValue("N", out var name) || string.IsNullOrWhiteSpace(name))
             {
-                throw new ZdcFormatException($"element '{elementName}' is missing required attribute 'N'.");
+                throw new ZdcMissingEntryNameException(elementName);
             }
 
             return name;
@@ -504,7 +504,7 @@ public static class ZdcCatalogXmlReader
         {
             if (!values.TryGetValue("F", out var guid) || string.IsNullOrWhiteSpace(guid))
             {
-                throw new ZdcFormatException($"element '{elementName}' is missing required disc reference 'F'.");
+                throw new ZdcMissingDiscReferenceException(elementName);
             }
 
             var trimmed = guid.Trim();
@@ -513,7 +513,7 @@ public static class ZdcCatalogXmlReader
                 : trimmed;
             if (!Guid.TryParse(candidate, out _))
             {
-                throw new ZdcFormatException($"disc reference '{guid}' is not a valid GUID.");
+                throw new ZdcInvalidDiscGuidException(guid);
             }
 
             return guid;
@@ -531,7 +531,7 @@ public static class ZdcCatalogXmlReader
                 : long.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _);
             if (!valid)
             {
-                throw new ZdcFormatException($"attribute '{field}' has an invalid signed decimal value '{raw}'.");
+                throw new ZdcInvalidDecimalAttributeException(field, raw);
             }
 
             return raw;
@@ -546,7 +546,7 @@ public static class ZdcCatalogXmlReader
 
             if (raw is not ("0" or "1"))
             {
-                throw new ZdcFormatException($"attribute '{field}' must be '0' or '1'.");
+                throw new ZdcInvalidBooleanAttributeException(field);
             }
 
             return raw;
@@ -578,10 +578,10 @@ public static class ZdcCatalogXmlReader
             }
             catch (XmlException exception)
             {
-                throw new ZdcFormatException(exception.Message);
+                throw new ZdcXmlParseException(exception);
             }
 
-            throw new ZdcFormatException("XML member ended before its root element was closed.");
+            throw new ZdcUnclosedRootException();
         }
 
         private string Describe()
@@ -595,7 +595,7 @@ public static class ZdcCatalogXmlReader
             elementCount++;
             if (elementCount > ZdcFormat.MaxXmlElements)
             {
-                throw new ZdcFormatException($"XML member exceeds the {ZdcFormat.MaxXmlElements}-element limit.");
+                throw new ZdcXmlElementLimitException(ZdcFormat.MaxXmlElements);
             }
 
             cancelCheckCounter++;

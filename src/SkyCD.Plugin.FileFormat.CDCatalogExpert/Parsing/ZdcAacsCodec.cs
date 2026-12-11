@@ -61,25 +61,40 @@ public static class ZdcAacsCodec
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(memberName);
 
-        Ensure(stored.Length >= ZdcFormat.AacsHeaderSize, memberName, "wrapped payload is shorter than the AACS header.");
+        if (stored.Length < ZdcFormat.AacsHeaderSize)
+        {
+            throw new ZdcTruncatedAacsHeaderException(memberName);
+        }
         for (var i = 0; i < ZdcFormat.AacsMagic.Length; i++)
         {
             if (stored[i] != ZdcFormat.AacsMagic[i])
             {
-                throw new ZdcCorruptException($"member '{memberName}' is missing the AACS signature.");
+                throw new ZdcMissingAacsSignatureException(memberName);
             }
         }
 
-        Ensure(ReadUInt32(stored, 0x08) == 0, memberName, "AACS reserved field is not zero.");
-        Ensure(ReadUInt32(stored, 0x0C) == ZdcFormat.AacsRequiredOne, memberName, "AACS constant field is not one.");
-        Ensure(ReadUInt32(stored, 0x10) == ZdcFormat.AacsRequiredMagic2, memberName, "AACS constant field is not 0x40000000.");
-        Ensure(ReadUInt32(stored, 0x14) == ZdcFormat.AacsCompressionField, memberName, "unsupported AACS compression field; only ZDC field 5 is supported.");
+        if (ReadUInt32(stored, 0x08) != 0)
+        {
+            throw new ZdcNonZeroAacsReservedFieldException(memberName);
+        }
+        if (ReadUInt32(stored, 0x0C) != ZdcFormat.AacsRequiredOne)
+        {
+            throw new ZdcInvalidAacsRequiredOneException(memberName);
+        }
+        if (ReadUInt32(stored, 0x10) != ZdcFormat.AacsRequiredMagic2)
+        {
+            throw new ZdcInvalidAacsMagicConstantException(memberName);
+        }
+        if (ReadUInt32(stored, 0x14) != ZdcFormat.AacsCompressionField)
+        {
+            throw new ZdcUnsupportedAacsCompressionException(memberName);
+        }
 
         for (var i = 0x18; i < 0x80; i++)
         {
             if (stored[i] != 0)
             {
-                throw new ZdcCorruptException($"member '{memberName}' has non-zero AACS padding.");
+                throw new ZdcNonZeroAacsPaddingException(memberName);
             }
         }
 
@@ -90,11 +105,17 @@ public static class ZdcAacsCodec
 
         if (uncompressedCount > ZdcFormat.MaxInflatedBytes)
         {
-            throw new ZdcCorruptException($"member '{memberName}' declares {uncompressedCount} inflated bytes, exceeding the safety limit.");
+            throw new ZdcInflatedSizeLimitException(memberName, uncompressedCount);
         }
 
-        Ensure(wrapperSize == (uint)stored.Length, memberName, "AACS wrapper size disagrees with the stored member length.");
-        Ensure(compressedCount == (uint)stored.Length - ZdcFormat.AacsHeaderSize, memberName, "AACS compressed length disagrees with the stored member length.");
+        if (wrapperSize != (uint)stored.Length)
+        {
+            throw new ZdcAacsWrapperSizeMismatchException(memberName);
+        }
+        if (compressedCount != (uint)stored.Length - ZdcFormat.AacsHeaderSize)
+        {
+            throw new ZdcAacsCompressedLengthMismatchException(memberName);
+        }
 
         var payload = new byte[uncompressedCount];
         try
@@ -108,7 +129,7 @@ public static class ZdcAacsCodec
                     var read = zlib.Read(payload, total, payload.Length - total);
                     if (read == 0)
                     {
-                        throw new ZdcCorruptException($"member '{memberName}' zlib stream ends before the declared inflated length.");
+                        throw new ZdcTruncatedInflatedMemberException(memberName);
                     }
 
                     total += read;
@@ -116,30 +137,22 @@ public static class ZdcAacsCodec
 
                 if (zlib.ReadByte() != -1)
                 {
-                    throw new ZdcCorruptException($"member '{memberName}' zlib stream holds data past the declared inflated length.");
+                    throw new ZdcExtraInflatedMemberDataException(memberName);
                 }
             }
         }
         catch (InvalidDataException exception)
         {
-            throw new ZdcCorruptException($"member '{memberName}' zlib stream is invalid: {exception.Message}");
+            throw new ZdcInvalidZlibException(memberName, exception.Message);
         }
 
         var actualCrc = ZdcChecksums.Crc16(payload, 0, payload.Length);
         if (actualCrc != expectedCrc)
         {
-            throw new ZdcCorruptException($"member '{memberName}' fails CRC validation.");
+            throw new ZdcMemberCrcMismatchException(memberName);
         }
 
         return payload;
-    }
-
-    private static void Ensure(bool condition, string memberName, string detail)
-    {
-        if (!condition)
-        {
-            throw new ZdcCorruptException($"member '{memberName}' {detail}");
-        }
     }
 
     private static uint ReadUInt32(byte[] data, int offset) =>

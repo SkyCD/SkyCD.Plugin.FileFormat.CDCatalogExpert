@@ -53,7 +53,7 @@ public sealed class ZdcNegativeTests
     {
         var bytes = Sample();
         var cut = length < 0 ? bytes.Length - 1 : Math.Min(length, bytes.Length - 1);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes[..cut])));
     }
 
@@ -61,7 +61,7 @@ public sealed class ZdcNegativeTests
     public void Read_BadContainerMagic_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[0] = (byte)'B');
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -69,7 +69,7 @@ public sealed class ZdcNegativeTests
     public void Read_BadProfileMagic_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[ZdcFormat.ProfileMagicOffset] = (byte)'X');
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -77,7 +77,7 @@ public sealed class ZdcNegativeTests
     public void Read_WrongChunkSize_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[ZdcFormat.ChunkSizeOffset + 1] = 0x20);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -85,7 +85,7 @@ public sealed class ZdcNegativeTests
     public void Read_MisalignedLength_ThrowsCorrupt()
     {
         var bytes = Sample()[..^7];
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -93,7 +93,7 @@ public sealed class ZdcNegativeTests
     public void Read_DeclaredChunkCountMismatch_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[ZdcFormat.ChunkCountOffset]++);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -101,7 +101,7 @@ public sealed class ZdcNegativeTests
     public void Read_LyingEntryCount_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[ZdcFormat.EntryCountOffset] += 4);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -122,7 +122,7 @@ public sealed class ZdcNegativeTests
             copy[at + 2] = 0xFF;
             copy[at + 3] = 0xFF;
         });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -143,7 +143,7 @@ public sealed class ZdcNegativeTests
             copy[at + 2] = 0x00;
             copy[at + 3] = 0x00;
         });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -165,7 +165,7 @@ public sealed class ZdcNegativeTests
             copy[second + 2] = 0x00;
             copy[second + 3] = 0x00;
         });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -175,7 +175,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[TreeChunk + ZdcFormat.ChunkHeaderSize + (4 * ZdcFormat.MemberRecordSize)] = 0x01;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -183,7 +183,7 @@ public sealed class ZdcNegativeTests
     public void Read_BadTreeChecksum_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[TreeChunk + ZdcFormat.ChunkHeaderSize] ^= 0xFF);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -197,7 +197,7 @@ public sealed class ZdcNegativeTests
         }
 
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -207,7 +207,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[RecordOffset(1) + 0x0E0] = 0xC3;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -216,7 +216,7 @@ public sealed class ZdcNegativeTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "a/b.xml", Payload = Encoding.ASCII.GetBytes("<a/>") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -225,7 +225,7 @@ public sealed class ZdcNegativeTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "..", Payload = Encoding.ASCII.GetBytes("<a/>") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -234,7 +234,7 @@ public sealed class ZdcNegativeTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "C:disc.xml", Payload = Encoding.ASCII.GetBytes("<a/>") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -244,7 +244,7 @@ public sealed class ZdcNegativeTests
         var database = new ZdcDatabase();
         database.Members.Add(ZdcFixture.DiscMember(ZdcFixture.DiscGuidA, ZdcFixture.DiscXml(ZdcFixture.DiscGuidA)));
         database.Members.Add(new ZdcMember { FileName = $"{ZdcFixture.DiscGuidA}".ToUpperInvariant() + ".XML", Payload = Encoding.ASCII.GetBytes("<a/>") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -254,7 +254,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[RecordOffset(0) + 0x02C] = 0x01;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -268,7 +268,7 @@ public sealed class ZdcNegativeTests
         }
 
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -282,7 +282,7 @@ public sealed class ZdcNegativeTests
         }
 
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -296,7 +296,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0xFF;
         bytes[at + 3] = 0xFF;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -304,7 +304,7 @@ public sealed class ZdcNegativeTests
     public void Read_BadDataChecksum_ThrowsCorrupt()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[DataChunkOffset(9)] ^= 0xFF);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -318,7 +318,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0x00;
         bytes[at + 3] = 0x00;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -332,7 +332,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0x00;
         bytes[at + 3] = 0x00;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -346,7 +346,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0x00;
         bytes[at + 3] = 0x00;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -360,7 +360,7 @@ public sealed class ZdcNegativeTests
         bytes[indexChunk6 + 1] = 0x00;
         bytes[indexChunk6 + 2] = 0x00;
         bytes[indexChunk6 + 3] = 0x00;
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -370,7 +370,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[DataChunkOffset(9)] = (byte)'B';
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -388,7 +388,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = (byte)((value >> 16) & 0xFF);
         bytes[at + 3] = (byte)((value >> 24) & 0xFF);
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -399,7 +399,7 @@ public sealed class ZdcNegativeTests
         var at = DataChunkOffset(9) + 0x80;
         bytes[at]--;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -410,7 +410,7 @@ public sealed class ZdcNegativeTests
         var at = DataChunkOffset(9) + 0x8C;
         bytes[at]--;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -421,7 +421,7 @@ public sealed class ZdcNegativeTests
         var at = DataChunkOffset(9) + ZdcFormat.AacsHeaderSize + 2;
         bytes[at] ^= 0xFF;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -432,7 +432,7 @@ public sealed class ZdcNegativeTests
         var at = DataChunkOffset(9) + 0x88;
         bytes[at] ^= 0xFF;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -442,7 +442,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[DataChunkOffset(9) + 500] = 0x01;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -456,7 +456,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0xFF;
         bytes[at + 3] = 0xFF;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -465,7 +465,7 @@ public sealed class ZdcNegativeTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "broken.xml", Payload = Encoding.ASCII.GetBytes("not xml at all") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -474,7 +474,7 @@ public sealed class ZdcNegativeTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "broken.jpg", Payload = Encoding.ASCII.GetBytes("hello") });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(ZdcFixture.Serialize(database))));
     }
 
@@ -488,7 +488,7 @@ public sealed class ZdcNegativeTests
         bytes[at + 2] = 0x00;
         bytes[at + 3] = 0x00;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -499,7 +499,7 @@ public sealed class ZdcNegativeTests
         var at = ZdcFixture.ChunkOffset(9) + 0x08;
         bytes[at] = 0x07;
         FixDataChecksum(bytes, 9);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -507,7 +507,7 @@ public sealed class ZdcNegativeTests
     public void Read_NonZeroContainerKey_ThrowsEncryptionError()
     {
         var bytes = ZdcFixture.Mutate(Sample(), copy => copy[ZdcFormat.ContainerKeyOffset] = 0x01);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -517,7 +517,7 @@ public sealed class ZdcNegativeTests
         var bytes = Sample();
         bytes[RecordOffset(0) + 0x030] = 0x01;
         FixTreeChecksum(bytes);
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcEncryptionNotSupportedException>(
             () => ZdcReader.Read(ZdcFixture.StreamOf(bytes)));
     }
 
@@ -532,7 +532,7 @@ public sealed class ZdcNegativeTests
         envelope[at + 1] = 0;
         envelope[at + 2] = 0;
         envelope[at + 3] = 0;
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcAacsCodec.Unwrap(envelope, "probe.xml"));
     }
 
@@ -547,7 +547,7 @@ public sealed class ZdcNegativeTests
         envelope[at + 1] = 0;
         envelope[at + 2] = 0;
         envelope[at + 3] = 0;
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(
             () => ZdcAacsCodec.Unwrap(envelope, "probe.xml"));
     }
 

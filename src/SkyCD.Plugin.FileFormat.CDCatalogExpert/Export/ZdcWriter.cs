@@ -213,7 +213,7 @@ public static class ZdcWriter
         {
             if (containerKey.Any(b => b != 0))
             {
-                throw new ZdcCorruptException("cannot write an encrypted container.");
+                throw new ZdcEncryptedContainerWriteException();
             }
 
             containerKey.CopyTo(header, ZdcFormat.ContainerKeyOffset);
@@ -239,7 +239,7 @@ public static class ZdcWriter
         {
             if (fileKey.Any(b => b != 0))
             {
-                throw new ZdcCorruptException($"cannot write encrypted member '{member.FileName}'.");
+                throw new ZdcEncryptedMemberWriteException(member.FileName);
             }
 
             fileKey.CopyTo(chunk, offset + 0x030);
@@ -318,7 +318,7 @@ public static class ZdcWriter
     {
         if (string.IsNullOrEmpty(fileName))
         {
-            throw new ZdcCorruptException("member name is empty.");
+            throw new ZdcEmptyMemberNameException();
         }
 
         byte[] encoded;
@@ -328,12 +328,12 @@ public static class ZdcWriter
         }
         catch (EncoderFallbackException)
         {
-            throw new ZdcCorruptException($"member name '{fileName}' is not ASCII.");
+            throw new ZdcNonAsciiWriteMemberNameException(fileName);
         }
 
         if (encoded.Length > ZdcFormat.MemberNameFieldSize - 1)
         {
-            throw new ZdcCorruptException($"member name '{fileName}' exceeds the 287-byte limit.");
+            throw new ZdcWriteMemberNameLimitException(fileName);
         }
 
         var field = new byte[ZdcFormat.MemberNameFieldSize];

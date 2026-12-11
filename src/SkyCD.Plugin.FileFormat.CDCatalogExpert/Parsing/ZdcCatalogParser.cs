@@ -27,12 +27,12 @@ public static class ZdcCatalogParser
 
         if (!membersByName.TryGetValue(ZdcFormat.IndexMemberName, out var indexMember))
         {
-            throw new ZdcFormatException($"required index member '{ZdcFormat.IndexMemberName}' is missing.");
+            throw new ZdcMissingIndexException(ZdcFormat.IndexMemberName);
         }
 
         if (indexMember.Payload.Length == 0)
         {
-            throw new ZdcFormatException($"required index member '{ZdcFormat.IndexMemberName}' is empty.");
+            throw new ZdcEmptyIndexException(ZdcFormat.IndexMemberName);
         }
 
         var warnings = new List<string>();
@@ -59,11 +59,10 @@ public static class ZdcCatalogParser
         CancellationToken cancellationToken)
     {
         var treeName = ResolveTreeMemberName(disc.GuidText, members)
-            ?? throw new ZdcFormatException(
-                $"disc '{disc.Name}' references missing disc-tree member '{CanonicalTreeFileName(disc.GuidText)}'.");
+            ?? throw new ZdcMissingDiscTreeException(disc.Name, CanonicalTreeFileName(disc.GuidText));
         if (!claimedMembers.Add(treeName))
         {
-            throw new ZdcFormatException($"disc-tree member '{treeName}' is referenced more than once.");
+            throw new ZdcDuplicateDiscTreeException(treeName);
         }
 
         disc.Tree = ZdcCatalogXmlReader.ReadDiscTree(
@@ -144,7 +143,7 @@ public static class ZdcCatalogParser
                     visit(disc);
                     break;
                 default:
-                    throw new ZdcFormatException($"unsupported catalog entry '{entry.GetType().Name}'.");
+                    throw new ZdcUnsupportedCatalogEntryException(entry.GetType().Name);
             }
         }
     }
