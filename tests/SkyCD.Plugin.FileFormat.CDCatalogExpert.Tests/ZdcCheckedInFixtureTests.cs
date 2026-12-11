@@ -1,5 +1,6 @@
 using SkyCD.SDK.Capabilities.Properties;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,8 +57,8 @@ public sealed class ZdcCheckedInFixtureTests
 
         using var readStream = ZdcFixture.StreamOf(bytes);
         var document = await ZdcFixture.ReadReportAsync(plugin, readStream, "sample.zdc");
-        Assert.Contains(document.Rows, r => r["name"]?.ToString() == "Sample Catalog");
-        Assert.Equal(2, document.Rows.Count(r => r["kind"]?.ToString() == "media"));
+        Assert.Contains(document.Records, r => r.Name == "Sample Catalog");
+        Assert.Equal(2, document.Records.Count(r => r.Kind == CatalogRecordKind.Media));
     }
 
     [Fact]
@@ -84,15 +85,15 @@ public sealed class ZdcCheckedInFixtureTests
         using var stream = ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath(containerName)));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream, containerName);
 
-        var catalog = Assert.Single(document.Rows, r => Kind(r) == "catalog");
-        Assert.Equal(expected.GetProperty("catalogName").GetString(), catalog["name"]?.ToString());
+        var catalog = Assert.Single(document.Records, r => Kind(r) == "catalog");
+        Assert.Equal(expected.GetProperty("catalogName").GetString(), catalog.Name);
 
-        var media = document.Rows.Where(r => r["kind"]?.ToString() == "media").ToList();
+        var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(expected.GetProperty("media").GetArrayLength(), media.Count);
         foreach (var expectedMedia in expected.GetProperty("media").EnumerateArray())
         {
-            var actual = Assert.Single(media, m => m["name"]?.ToString() == expectedMedia.GetProperty("name").GetString());
-            var props = Assert.IsType<Dictionary<string, object?>>(actual["properties"]);
+            var actual = Assert.Single(media, m => m.Name == expectedMedia.GetProperty("name").GetString());
+            var props = actual.Properties;
             foreach (var field in expectedMedia.GetProperty("fields").EnumerateObject())
             {
                 var value = field.Name == KnownPropertyKeys.ItemLocation
@@ -102,17 +103,17 @@ public sealed class ZdcCheckedInFixtureTests
             }
         }
 
-        var files = document.Rows.Where(r => r["kind"]?.ToString() == "file").ToList();
+        var files = document.Records.Where(r => r.Kind == CatalogRecordKind.File).ToList();
         Assert.Equal(expected.GetProperty("files").GetArrayLength(), files.Count);
         foreach (var expectedFile in expected.GetProperty("files").EnumerateArray())
         {
-            var actual = Assert.Single(files, f => f["name"]?.ToString() == expectedFile.GetProperty("name").GetString());
-            Assert.Equal(expectedFile.GetProperty("size").GetString(), actual["sizeBytes"]?.ToString());
-            var props = Assert.IsType<Dictionary<string, object?>>(actual["properties"]);
+            var actual = Assert.Single(files, f => f.Name == expectedFile.GetProperty("name").GetString());
+            Assert.Equal(expectedFile.GetProperty("size").GetString(), ZdcCatalogMapper.ReadSize(actual));
+            var props = actual.Properties;
             Assert.Equal(expectedFile.GetProperty("attributes").GetString(), props["ZdcAttributes"]?.ToString());
         }
 
-        var folders = document.Rows.Where(r => Kind(r) == "directory").ToList();
+        var folders = document.Records.Where(r => Kind(r) == "directory").ToList();
         Assert.Equal(expected.GetProperty("directories").GetInt32(), folders.Count);
 
         var members = ZdcReader.Read(ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath(containerName))))
@@ -155,8 +156,8 @@ public sealed class ZdcCheckedInFixtureTests
         Assert.NotEmpty(result.Message ?? string.Empty);
     }
 
-    private static string? Kind(Dictionary<string, object?> row) =>
-        row["properties"] is Dictionary<string, object?> props && props.TryGetValue("ZdcNodeKind", out var kind)
+    private static string? Kind(CatalogRecord row) =>
+        row.Properties.TryGetValue("ZdcNodeKind", out var kind)
             ? kind?.ToString()
             : null;
 }

@@ -149,10 +149,10 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         await using var source = File.OpenRead(path);
         var document = await Task.Run(() => ReadDocument(source, Path.GetFileName(path), cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        foreach (var row in document.Rows)
+        foreach (var row in document.Records)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return ZdcRecordProjection.Read(row);
+            yield return row;
         }
         metadata["importSummary"] = document.Summary;
     }
@@ -160,10 +160,10 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
     public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
     {
-        var rows = new List<Dictionary<string, object?>>();
+        var rows = new List<CatalogRecord>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
-            rows.Add(ZdcRecordProjection.Write(record));
+            rows.Add(record);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -177,7 +177,7 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
     {
         var database = ZdcReader.Read(source, cancellationToken);
         var parsed = ZdcCatalogParser.Read(database, cancellationToken);
-        return ZdcCatalogMapper.BuildRows(parsed, database, Path.GetFileNameWithoutExtension(fileName));
+        return ZdcCatalogMapper.BuildReport(parsed, database, Path.GetFileNameWithoutExtension(fileName));
     }
 
     private static int ReadFull(Stream stream, byte[] buffer)
