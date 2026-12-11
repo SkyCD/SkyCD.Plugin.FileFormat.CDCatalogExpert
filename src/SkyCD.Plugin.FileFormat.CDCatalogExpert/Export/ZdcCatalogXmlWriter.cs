@@ -47,7 +47,7 @@ public static class ZdcCatalogXmlWriter
                         WriteDisc(writer, disc);
                         break;
                     default:
-                        throw new ZdcFormatException($"unsupported catalog entry '{child.GetType().Name}'.");
+                        throw new ZdcUnsupportedCatalogEntryException(child.GetType().Name);
                 }
             }
 
@@ -92,7 +92,7 @@ public static class ZdcCatalogXmlWriter
         }
         catch (ArgumentException exception)
         {
-            throw new ZdcFormatException(exception.Message);
+            throw new ZdcXmlWriteException(exception);
         }
 
         return buffer.ToArray();
@@ -115,7 +115,7 @@ public static class ZdcCatalogXmlWriter
                     WriteDisc(writer, disc);
                     break;
                 default:
-                    throw new ZdcFormatException($"unsupported group entry '{child.GetType().Name}'.");
+                    throw new ZdcUnsupportedGroupEntryException(child.GetType().Name);
             }
         }
 
@@ -211,7 +211,7 @@ public static class ZdcCatalogXmlWriter
                     ValidateDisc(disc);
                     break;
                 default:
-                    throw new ZdcFormatException($"unsupported catalog entry '{child.GetType().Name}'.");
+                    throw new ZdcUnsupportedCatalogEntryException(child.GetType().Name);
             }
         }
     }
@@ -232,7 +232,7 @@ public static class ZdcCatalogXmlWriter
                     ValidateDisc(disc);
                     break;
                 default:
-                    throw new ZdcFormatException($"unsupported group entry '{child.GetType().Name}'.");
+                    throw new ZdcUnsupportedGroupEntryException(child.GetType().Name);
             }
         }
     }

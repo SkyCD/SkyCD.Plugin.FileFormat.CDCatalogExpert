@@ -122,7 +122,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadIndex_InvalidNumber_Throws()
     {
         var xml = "<Z N=\"Catalog\"><L N=\"Disc\" F=\"" + GuidA + "\" T=\"not-a-number\"/></Z>";
-        var exception = Assert.Throws<ZdcFormatException>(
+        var exception = Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
         Assert.Contains("L.T", exception.Message);
     }
@@ -131,7 +131,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadIndex_InvalidScanFlag_Throws()
     {
         var xml = "<Z N=\"Catalog\"><L N=\"Disc\" F=\"" + GuidA + "\" SO_A=\"2\"/></Z>";
-        Assert.Throws<ZdcFormatException>(
+        Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
     }
 
@@ -139,7 +139,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadIndex_InvalidGuid_Throws()
     {
         var xml = "<Z N=\"Catalog\"><L N=\"Disc\" F=\"not-a-guid\"/></Z>";
-        var exception = Assert.Throws<ZdcFormatException>(
+        var exception = Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
         Assert.Contains("not a valid GUID", exception.Message);
     }
@@ -148,7 +148,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadIndex_MissingRequiredName_Throws()
     {
         var xml = "<Z><L N=\"Disc\" F=\"" + GuidA + "\"/></Z>";
-        Assert.Throws<ZdcFormatException>(
+        Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
     }
 
@@ -156,7 +156,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadIndex_Dtd_IsProhibited()
     {
         var xml = "<!DOCTYPE Z [<!ENTITY x \"y\">]><Z N=\"&x;\"/>";
-        Assert.Throws<ZdcFormatException>(
+        Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
     }
 
@@ -175,7 +175,7 @@ public sealed class ZdcCatalogXmlTests
         }
 
         builder.Append("</Z>");
-        var exception = Assert.Throws<ZdcFormatException>(
+        var exception = Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", ZdcFixture.EncodeXml(builder.ToString()), new List<string>()));
         Assert.Contains("nesting exceeds", exception.Message);
     }
@@ -194,7 +194,7 @@ public sealed class ZdcCatalogXmlTests
         var bytes = ZdcFixture.EncodeXml("<Z N=\"Catalog\"/>");
         // 0x81 is one of the five undefined Windows-1252 positions.
         bytes[9] = 0x81;
-        var exception = Assert.Throws<ZdcFormatException>(
+        var exception = Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadIndex("zdc_index.xml", bytes, new List<string>()));
         Assert.Contains("not valid Windows-1252", exception.Message);
     }
@@ -244,7 +244,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadDiscTree_SizeOutsideUInt64_Throws()
     {
         var xml = "<R><F N=\"file\" S=\"18446744073709551616\"/></R>";
-        var exception = Assert.Throws<ZdcFormatException>(
+        var exception = Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadDiscTree("disc.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
         Assert.Contains("unsigned size", exception.Message);
     }
@@ -253,7 +253,7 @@ public sealed class ZdcCatalogXmlTests
     public void ReadDiscTree_MissingSize_Throws()
     {
         var xml = "<R><F N=\"file\"/></R>";
-        Assert.Throws<ZdcFormatException>(
+        Assert.ThrowsAny<ZdcFormatException>(
             () => ZdcCatalogXmlReader.ReadDiscTree("disc.xml", ZdcFixture.EncodeXml(xml), new List<string>()));
     }
 
@@ -289,7 +289,7 @@ public sealed class ZdcCatalogXmlTests
             }
         };
 
-        var exception = Assert.Throws<ZdcFormatException>(() => ZdcCatalogParser.Read(database));
+        var exception = Assert.ThrowsAny<ZdcFormatException>(() => ZdcCatalogParser.Read(database));
         Assert.Contains("referenced more than once", exception.Message);
     }
 }

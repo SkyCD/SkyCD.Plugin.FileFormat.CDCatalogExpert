@@ -58,12 +58,16 @@ public static class ZdcReader
 
     private static ZdcDatabase ReadHeader(byte[] data, ref int position)
     {
-        Ensure(data.Length >= ZdcFormat.HeaderSize, "container is shorter than the 364-byte header.");
+        if (data.Length < ZdcFormat.HeaderSize)
+        {
+            throw new ZdcShortContainerHeaderException();
+        }
+
         for (var i = 0; i < ZdcFormat.ContainerMagic.Length; i++)
         {
             if (data[ZdcFormat.ContainerMagicOffset + i] != ZdcFormat.ContainerMagic[i])
             {
-                throw new ZdcCorruptException("missing container signature; not a CD Catalog Expert catalog.");
+                throw new ZdcInvalidContainerSignatureException();
             }
         }
 
@@ -71,26 +75,26 @@ public static class ZdcReader
         {
             if (data[ZdcFormat.ProfileMagicOffset + i] != ZdcFormat.ProfileMagic[i])
             {
-                throw new ZdcCorruptException("missing container profile signature.");
+                throw new ZdcInvalidProfileSignatureException();
             }
         }
 
         var chunkSize = ReadUInt32(data, ZdcFormat.ChunkSizeOffset);
         if (chunkSize != ZdcFormat.ChunkSize)
         {
-            throw new ZdcCorruptException($"unsupported chunk size {chunkSize}; only {ZdcFormat.ChunkSize} is supported.");
+            throw new ZdcUnsupportedChunkSizeException(chunkSize, ZdcFormat.ChunkSize);
         }
 
         if ((data.Length - ZdcFormat.ChunkBaseOffset) % ZdcFormat.ChunkSize != 0)
         {
-            throw new ZdcCorruptException("container length does not align to the chunk grid.");
+            throw new ZdcMisalignedContainerException();
         }
 
         var physicalChunks = (data.Length - ZdcFormat.ChunkBaseOffset) / ZdcFormat.ChunkSize;
         var declaredChunks = ReadUInt32(data, ZdcFormat.ChunkCountOffset);
         if (declaredChunks != (uint)physicalChunks)
         {
-            throw new ZdcCorruptException("declared chunk count disagrees with the container length.");
+            throw new ZdcChunkCountMismatchException();
         }
 
         var database = new ZdcDatabase
@@ -107,14 +111,14 @@ public static class ZdcReader
         database.ContainerKey = data[ZdcFormat.ContainerKeyOffset..(ZdcFormat.ContainerKeyOffset + ZdcFormat.ContainerKeySize)];
         if (database.ContainerKey.Any(b => b != 0))
         {
-            throw new ZdcEncryptionNotSupportedException("container key is present.");
+            throw new ZdcContainerKeyPresentException();
         }
 
         var firstTreeChunk = ReadInt32(data, ZdcFormat.FirstDirectoryChunkOffset);
         var entryCount = ReadUInt32(data, ZdcFormat.EntryCountOffset);
         if (entryCount > ZdcFormat.MaxMemberCount)
         {
-            throw new ZdcCorruptException($"member count {entryCount} exceeds the safety limit.");
+            throw new ZdcMemberCountLimitException(entryCount);
         }
 
         database.PendingFirstTreeChunk = firstTreeChunk;
@@ -146,13 +150,13 @@ public static class ZdcReader
             cancellationToken.ThrowIfCancellationRequested();
             if (chunk <= 0)
             {
-                throw new ZdcCorruptException("directory tree ends before all declared members were read.");
+                throw new ZdcTruncatedDirectoryTreeException();
             }
 
             EnsureChunk(chunk, physicalChunks, "directory-tree chunk");
             if (!visited.Add(chunk) || !directoryChunks.Add(chunk))
             {
-                throw new ZdcCorruptException("directory-tree chunk visited twice.");
+                throw new ZdcRevisitedDirectoryChunkException();
             }
 
             var chunkOffset = ChunkOffset(chunk);
@@ -161,7 +165,7 @@ public static class ZdcReader
             var actualChecksum = ZdcChecksums.XorWords(data, chunkOffset + ZdcFormat.ChunkHeaderSize, ZdcFormat.DataAreaSize);
             if (storedChecksum != actualChecksum)
             {
-                throw new ZdcCorruptException("directory-tree chunk fails checksum validation.");
+                throw new ZdcDirectoryChecksumMismatchException();
             }
 
             var reserved = new uint[6];
@@ -183,7 +187,7 @@ public static class ZdcReader
             {
                 if (data[i] != 0)
                 {
-                    throw new ZdcCorruptException("directory-tree chunk has non-zero unused bytes.");
+                    throw new ZdcNonZeroDirectoryPaddingException();
                 }
             }
 
@@ -210,18 +214,18 @@ public static class ZdcReader
 
         if (member.StoredLength > (ulong)ZdcFormat.MaxStoredBytes)
         {
-            throw new ZdcCorruptException("member stored length exceeds the safety limit.");
+            throw new ZdcStoredSizeLimitException();
         }
 
         if (ReadUInt32(data, offset + 0x02C) != 0)
         {
-            throw new ZdcCorruptException("member reserved field is not zero.");
+            throw new ZdcNonZeroMemberReservedException();
         }
 
         member.FileKey = data[(offset + 0x030)..(offset + 0x050)];
         if (member.FileKey.Any(b => b != 0))
         {
-            throw new ZdcEncryptionNotSupportedException($"member file key is present for '{DescribeName(data, offset)}'.");
+            throw new ZdcMemberKeyPresentException(DescribeName(data, offset));
         }
 
         member.Reserved = data[(offset + 0x050)..(offset + 0x0DC)];
@@ -238,7 +242,7 @@ public static class ZdcReader
         {
             if (data[end] > 0x7F)
             {
-                throw new ZdcCorruptException("member name is not ASCII.");
+                throw new ZdcNonAsciiReadMemberNameException();
             }
 
             end++;
@@ -246,29 +250,29 @@ public static class ZdcReader
 
         if (end >= offset + ZdcFormat.MemberNameFieldSize)
         {
-            throw new ZdcCorruptException("member name has no NUL terminator.");
+            throw new ZdcUnterminatedMemberNameException();
         }
 
         var length = end - offset;
         var name = Encoding.ASCII.GetString(data, offset, length);
         if (name.Contains('/') || name.Contains('\\'))
         {
-            throw new ZdcCorruptException($"member name '{name}' contains a path separator.");
+            throw new ZdcMemberNameHasSeparatorException(name);
         }
 
         if (name == "..")
         {
-            throw new ZdcCorruptException("member name '..' is not allowed.");
+            throw new ZdcParentMemberNameException();
         }
 
         if (name.Length >= 2 && name[1] == ':' && char.IsLetter(name[0]))
         {
-            throw new ZdcCorruptException($"member name '{name}' is an absolute path.");
+            throw new ZdcAbsoluteMemberNameException(name);
         }
 
         if (!names.Add(name))
         {
-            throw new ZdcCorruptException($"duplicate member name '{name}'.");
+            throw new ZdcDuplicateMemberNameException(name);
         }
 
         var raw = new byte[length];
@@ -300,7 +304,7 @@ public static class ZdcReader
         {
             if (member.FirstFileIndexChunk != -1)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' declares chained data but zero stored length.");
+                throw new ZdcEmptyChainedMemberException(member.FileName);
             }
 
             member.Payload = [];
@@ -309,7 +313,7 @@ public static class ZdcReader
 
         if (member.FirstFileIndexChunk == -1)
         {
-            throw new ZdcCorruptException($"member '{member.FileName}' has no file-index chain for its stored data.");
+            throw new ZdcMissingFileIndexException(member.FileName);
         }
 
         var references = new List<int>();
@@ -320,23 +324,23 @@ public static class ZdcReader
             cancellationToken.ThrowIfCancellationRequested();
             if (chunk <= 0)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' has an invalid file-index chunk reference.");
+                throw new ZdcInvalidFileIndexException(member.FileName);
             }
 
             EnsureChunk(chunk, physicalChunks, $"member '{member.FileName}' file-index chunk");
             if (!visited.Add(chunk))
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' revisits a file-index chunk.");
+                throw new ZdcRevisitedFileIndexException(member.FileName);
             }
 
             if (!indexChunks.Add(chunk))
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' shares a file-index chunk with another member.");
+                throw new ZdcSharedFileIndexException(member.FileName);
             }
 
             if (directoryChunks.Contains(chunk))
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' file-index chunk overlaps the directory tree.");
+                throw new ZdcFileIndexOverlapsDirectoryException(member.FileName);
             }
 
             var chunkOffset = ChunkOffset(chunk);
@@ -374,12 +378,12 @@ public static class ZdcReader
             EnsureChunk(reference, physicalChunks, $"member '{member.FileName}' file-data chunk");
             if (directoryChunks.Contains(reference) || indexChunks.Contains(reference))
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' file-data chunk overlaps directory or index chunks.");
+                throw new ZdcFileDataOverlapsMetadataException(member.FileName);
             }
 
             if (!dataChunks.Add(reference))
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' references a file-data chunk twice.");
+                throw new ZdcDuplicateFileDataChunkException(member.FileName);
             }
 
             var chunkOffset = ChunkOffset(reference);
@@ -389,19 +393,19 @@ public static class ZdcReader
                 data[(chunkOffset + 0x0C)..(chunkOffset + 0x20)]);
             if ((header.Flags & ZdcFormat.EncryptedDataFlag) != 0)
             {
-                throw new ZdcEncryptionNotSupportedException($"member '{member.FileName}' is encrypted.");
+                throw new ZdcEncryptedMemberReadException(member.FileName);
             }
 
             if (header.Flags != ZdcFormat.PlainDataFlags)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' has unsupported file-data flags 0x{header.Flags:X8}.");
+                throw new ZdcUnsupportedFileDataFlagsException(member.FileName, header.Flags);
             }
 
             var storedChecksum = ReadUInt32(data, chunkOffset + 0x04);
             var actualChecksum = ZdcChecksums.XorWords(data, chunkOffset + ZdcFormat.ChunkHeaderSize, ZdcFormat.DataAreaSize);
             if (storedChecksum != actualChecksum)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' file-data chunk fails checksum validation.");
+                throw new ZdcFileDataChecksumMismatchException(member.FileName);
             }
 
             member.DataHeaders.Add(header);
@@ -410,14 +414,14 @@ public static class ZdcReader
 
         if (concatenated.Count < storedLength)
         {
-            throw new ZdcCorruptException($"member '{member.FileName}' stored data is truncated.");
+            throw new ZdcTruncatedStoredDataException(member.FileName);
         }
 
         for (var i = storedLength; i < concatenated.Count; i++)
         {
             if (concatenated[i] != 0)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' has non-zero padding after the stored bytes.");
+                throw new ZdcNonZeroFileDataPaddingException(member.FileName);
             }
         }
 
@@ -454,7 +458,7 @@ public static class ZdcReader
             }
             catch (XmlException exception)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' is not well-formed XML: {exception.Message}");
+                throw new ZdcInvalidMemberXmlException(member.FileName, exception.Message);
             }
         }
         else if (member.FileName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
@@ -464,7 +468,7 @@ public static class ZdcReader
                 member.Payload[0] != 0xFF || member.Payload[1] != 0xD8 ||
                 member.Payload[^2] != 0xFF || member.Payload[^1] != 0xD9)
             {
-                throw new ZdcCorruptException($"member '{member.FileName}' is not a valid JPEG payload.");
+                throw new ZdcInvalidJpegException(member.FileName);
             }
         }
     }
@@ -473,20 +477,12 @@ public static class ZdcReader
     {
         if (chunk < 1 || chunk >= physicalChunks)
         {
-            throw new ZdcCorruptException($"{what} {chunk} is outside the container.");
+            throw new ZdcChunkOutsideContainerException(what, chunk);
         }
     }
 
     private static int ChunkOffset(int chunk) =>
         ZdcFormat.ChunkBaseOffset + (chunk * ZdcFormat.ChunkSize);
-
-    private static void Ensure(bool condition, string detail)
-    {
-        if (!condition)
-        {
-            throw new ZdcCorruptException(detail);
-        }
-    }
 
     private static int ReadInt32(byte[] data, int offset) =>
         data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24);
@@ -507,7 +503,7 @@ public static class ZdcReader
         {
             if (source.Length - source.Position > ZdcFormat.MaxContainerBytes)
             {
-                throw new ZdcCorruptException("container size exceeds the safety limit.");
+                throw new ZdcContainerSizeLimitException();
             }
         }
 
@@ -521,7 +517,7 @@ public static class ZdcReader
             total += read;
             if (total > ZdcFormat.MaxContainerBytes)
             {
-                throw new ZdcCorruptException("container size exceeds the safety limit.");
+                throw new ZdcContainerSizeLimitException();
             }
 
             buffer.Write(chunk, 0, read);

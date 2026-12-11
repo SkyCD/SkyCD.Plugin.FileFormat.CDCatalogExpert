@@ -169,7 +169,7 @@ public static class ZdcCatalogMapper
                     }
 
                 default:
-                    throw new ZdcFormatException($"unsupported catalog entry '{entries[i].GetType().Name}'.");
+                    throw new ZdcUnsupportedCatalogEntryException(entries[i].GetType().Name);
             }
         }
     }
@@ -495,7 +495,7 @@ public static class ZdcCatalogMapper
                     visit(disc);
                     break;
                 default:
-                    throw new ZdcFormatException($"unsupported catalog entry '{entry.GetType().Name}'.");
+                    throw new ZdcUnsupportedCatalogEntryException(entry.GetType().Name);
             }
         }
     }

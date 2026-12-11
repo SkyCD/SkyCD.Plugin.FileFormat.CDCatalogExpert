@@ -49,7 +49,7 @@ public sealed class ZdcWriterTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = new string('a', 284) + ".xml", Payload = "<a/>"u8.ToArray() });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class ZdcWriterTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = "crème.xml", Payload = "<a/>"u8.ToArray() });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class ZdcWriterTests
     {
         var database = new ZdcDatabase();
         database.Members.Add(new ZdcMember { FileName = string.Empty, Payload = "<a/>"u8.ToArray() });
-        Assert.Throws<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions.ZdcCorruptException>(() => ZdcFixture.Serialize(database));
     }
 
     [Fact]
