@@ -57,7 +57,7 @@ public sealed class ZdcCheckedInFixtureTests
 
         using var readStream = ZdcFixture.StreamOf(bytes);
         var document = await ZdcFixture.ReadReportAsync(plugin, readStream, "sample.zdc");
-        Assert.Contains(document.Records, r => r.Name == "Sample Catalog");
+        Assert.Equal("Sample Catalog", document.CatalogMetadata["ZdcCatalogName"]);
         Assert.Equal(2, document.Records.Count(r => r.Kind == CatalogRecordKind.Media));
     }
 
@@ -85,8 +85,7 @@ public sealed class ZdcCheckedInFixtureTests
         using var stream = ZdcFixture.StreamOf(await File.ReadAllBytesAsync(FixturePath(containerName)));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream, containerName);
 
-        var catalog = Assert.Single(document.Records, r => Kind(r) == "catalog");
-        Assert.Equal(expected.GetProperty("catalogName").GetString(), catalog.Name);
+        Assert.Equal(expected.GetProperty("catalogName").GetString(), document.CatalogMetadata["ZdcCatalogName"]);
 
         var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(expected.GetProperty("media").GetArrayLength(), media.Count);

@@ -116,6 +116,22 @@ public sealed class ZdcWriterTests
     }
 
     [Fact]
+    public async Task RoundTrip_SerializedCatalogMetadata_PreservesCatalogAndRootItems()
+    {
+        using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
+        var document = await ZdcFixture.ReadReportAsync(plugin, source);
+        using var target = new MemoryStream();
+        await ZdcFixture.WriteReportAsync(plugin, target, document, serializeMetadata: true);
+        target.Position = 0;
+        var restored = await ZdcFixture.ReadReportAsync(plugin, target);
+
+        Assert.Equal(document.CatalogMetadata, restored.CatalogMetadata);
+        Assert.Equal(document.Records.Select(r => (r.Name, r.ParentId)),
+            restored.Records.Select(r => (r.Name, r.ParentId)));
+        Assert.DoesNotContain(restored.Records, r => r.Name == "Sample Catalog");
+    }
+
+    [Fact]
     public async Task WriteAsync_SameRowsTwice_IsByteIdentical()
     {
         using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));

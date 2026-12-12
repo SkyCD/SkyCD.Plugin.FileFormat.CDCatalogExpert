@@ -34,6 +34,7 @@ namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 /// </remarks>
 public static class ZdcCatalogMapper
 {
+    internal const string CatalogMetadataKey = "cdcatalogexpert.catalog";
     internal const string NodeKindKey = "ZdcNodeKind";
     internal const string CatalogNameKey = "ZdcCatalogName";
     internal const string CatalogDescriptionKey = "ZdcCatalogDescription";
@@ -87,7 +88,6 @@ public static class ZdcCatalogMapper
         var rows = new List<CatalogRecord>();
         var counts = new Counters();
 
-        var catalogId = "zdc:catalog";
         var catalogProperties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             [NodeKindKey] = "catalog",
@@ -106,8 +106,7 @@ public static class ZdcCatalogMapper
         SetIfNotEmpty(catalogProperties, CatalogDescriptionKey, catalog.Description);
         SetExtensions(catalogProperties, CatalogExtensionsKey, catalog.ExtensionAttributes);
 
-        rows.Add(CreateRecord(catalogId, null, CatalogRecordKind.Folder, catalog.Name, "0", catalogProperties));
-        AddIndexEntries(rows, catalog.Children, catalogId, "g", counts);
+        AddIndexEntries(rows, catalog.Children, null, "g", counts);
         counts.Records = counts.Groups + counts.Discs + counts.Entries;
 
         var skippedReasons = new List<string>(readResult.Warnings);
@@ -129,13 +128,13 @@ public static class ZdcCatalogMapper
             DetectedVersion: "9.x");
 
         _ = fileStem;
-        return new ZdcReportDocument(rows, summary);
+        return new ZdcReportDocument(rows, summary) { CatalogMetadata = catalogProperties };
     }
 
     private static void AddIndexEntries(
         List<CatalogRecord> rows,
         IReadOnlyList<ZdcCatalogEntry> entries,
-        string parentId,
+        string? parentId,
         string indexPath,
         Counters counts)
     {
@@ -258,23 +257,33 @@ public static class ZdcCatalogMapper
     }
 
     /// <summary>Rebuilds a container from the catalog records.</summary>
-    public static ZdcDatabase ToDatabase(IReadOnlyList<CatalogRecord> rows, string? fileStem)
+    public static ZdcDatabase ToDatabase(IReadOnlyList<CatalogRecord> rows, string? fileStem,
+        IReadOnlyDictionary<string, object?>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
         var node = RowTree.Build(rows);
-        var catalogRow = node.Roots.FirstOrDefault(r =>
-            string.Equals(ReadString(r.Properties, NodeKindKey), "catalog", StringComparison.OrdinalIgnoreCase));
+        IReadOnlyDictionary<string, object?>? catalogProperties = null;
+        if (metadata?.TryGetValue(CatalogMetadataKey, out var rawMetadata) == true)
+        {
+            catalogProperties = rawMetadata switch
+            {
+                IReadOnlyDictionary<string, object?> values => values,
+                JsonElement { ValueKind: JsonValueKind.Object } json =>
+                    json.EnumerateObject().ToDictionary(static p => p.Name, static p => (object?)p.Value, StringComparer.OrdinalIgnoreCase),
+                _ => catalogProperties
+            };
+        }
 
         var catalog = new ZdcCatalog();
-        var children = catalogRow is null ? node.Roots : catalogRow.Children;
-        if (catalogRow is not null)
+        var children = node.Roots;
+        if (catalogProperties is not null)
         {
-            catalog.Name = ReadString(catalogRow.Properties, CatalogNameKey) is { Length: > 0 } name
+            catalog.Name = ReadString(catalogProperties, CatalogNameKey) is { Length: > 0 } name
                 ? name
-                : catalogRow.Name;
-            catalog.Description = ReadString(catalogRow.Properties, CatalogDescriptionKey) ?? string.Empty;
-            ReadExtensions(catalogRow.Properties, CatalogExtensionsKey, catalog.ExtensionAttributes);
+                : (string.IsNullOrWhiteSpace(fileStem) ? "Catalog" : fileStem.Trim());
+            catalog.Description = ReadString(catalogProperties, CatalogDescriptionKey) ?? string.Empty;
+            ReadExtensions(catalogProperties, CatalogExtensionsKey, catalog.ExtensionAttributes);
         }
         else
         {
@@ -286,9 +295,9 @@ public static class ZdcCatalogMapper
         catalog.Children.AddRange(writer.Entries);
 
         var database = new ZdcDatabase();
-        if (catalogRow is not null)
+        if (catalogProperties is not null)
         {
-            var properties = catalogRow.Properties;
+            var properties = catalogProperties;
             database.Csc = ParseUInt32(properties, CscKey);
             database.Oof = ParseUInt32(properties, OofKey);
             for (var i = 0; i < database.ProfileValues.Length; i++)
