@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Export;
+using SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -91,6 +92,29 @@ public sealed class ZdcWriterTests
     }
 
     [Fact]
+    public async Task WriteAsync_RootFileIsRejectedWithoutInventingADisc()
+    {
+        using var target = new MemoryStream();
+        CatalogRecord[] rows = [new("file", "root.txt", CatalogRecordKind.File)];
+        await Assert.ThrowsAsync<ZdcEntryRequiresDiscException>(() => ZdcFixture.WriteReportAsync(plugin, target, rows));
+        Assert.Equal(0, target.Length);
+    }
+
+    [Fact]
+    public async Task WriteAsync_EmptyRootFolderRemainsAFolder()
+    {
+        using var target = new MemoryStream();
+        CatalogRecord[] rows = [new("folder", "Library", CatalogRecordKind.Folder)];
+        await ZdcFixture.WriteReportAsync(plugin, target, rows);
+        target.Position = 0;
+        var restored = await ZdcFixture.ReadReportAsync(plugin, target);
+        var folder = Assert.Single(restored.Records);
+        Assert.Equal("Library", folder.Name);
+        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Null(folder.ParentId);
+    }
+
+    [Fact]
     public async Task RoundTrip_PluginReadWrite_PreservesHierarchyAndMetadata()
     {
         using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
@@ -113,6 +137,22 @@ public sealed class ZdcWriterTests
                 Properties(document.Records[i]),
                 Properties(redocument.Records[i]));
         }
+    }
+
+    [Fact]
+    public async Task RoundTrip_SerializedCatalogMetadata_PreservesCatalogAndRootItems()
+    {
+        using var source = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
+        var document = await ZdcFixture.ReadReportAsync(plugin, source);
+        using var target = new MemoryStream();
+        await ZdcFixture.WriteReportAsync(plugin, target, document, serializeMetadata: true);
+        target.Position = 0;
+        var restored = await ZdcFixture.ReadReportAsync(plugin, target);
+
+        Assert.Equal(document.CatalogMetadata, restored.CatalogMetadata);
+        Assert.Equal(document.Records.Select(r => (r.Name, r.ParentId)),
+            restored.Records.Select(r => (r.Name, r.ParentId)));
+        Assert.DoesNotContain(restored.Records, r => r.Name == "Sample Catalog");
     }
 
     [Fact]

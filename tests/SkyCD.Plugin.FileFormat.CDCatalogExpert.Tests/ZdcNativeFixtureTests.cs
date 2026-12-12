@@ -90,16 +90,11 @@ public sealed class ZdcNativeFixtureTests
     {
         var rows = new List<CatalogRecord>
         {
-            new("catalog", "My Catalog", CatalogRecordKind.Folder)
-            {
-                Properties = new Dictionary<string, object?> { [ZdcCatalogMapper.NodeKindKey] = "catalog" }
-            },
             new("group", "SkyCD Fixtures", CatalogRecordKind.Folder)
             {
-                ParentId = "catalog",
                 Properties = new Dictionary<string, object?> { [ZdcCatalogMapper.NodeKindKey] = "group" }
             },
-            NewDisc("whole", "catalog", "_skycd-source", "Shelf A1", "SKY-001", "2354770001"),
+            NewDisc("whole", null, "_skycd-source", "Shelf A1", "SKY-001", "2354770001"),
             NewDisc("audio", "group", "_Audio", "Drawer B2", "SKY-002", "2354770002")
         };
         AddDiscTree(rows, "whole", 4861, 159);
@@ -128,17 +123,15 @@ public sealed class ZdcNativeFixtureTests
     private static (CatalogRecord WholeDisc, CatalogRecord AudioDisc) AssertHierarchy(
         IReadOnlyList<CatalogRecord> records, int wholeFiles, int wholeFolders, int audioFiles, int audioFolders)
     {
-        var catalog = Assert.Single(records, record => NodeKind(record) == "catalog");
-        Assert.Equal("My Catalog", catalog.Name);
         var group = Assert.Single(records, record => NodeKind(record) == "group");
         Assert.Equal("SkyCD Fixtures", group.Name);
-        Assert.Equal(catalog.Id, group.ParentId);
+        Assert.Null(group.ParentId);
 
         var discs = records.Where(record => record.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(2, discs.Count);
         var wholeDisc = Assert.Single(discs, record => record.Name == "_skycd-source");
         var audioDisc = Assert.Single(discs, record => record.Name == "_Audio");
-        Assert.Equal(catalog.Id, wholeDisc.ParentId);
+        Assert.Null(wholeDisc.ParentId);
         Assert.Equal(group.Id, audioDisc.ParentId);
         AssertDiscMetadata(wholeDisc, "Shelf A1", "SKY-001", "2354770001");
         AssertDiscMetadata(audioDisc, "Drawer B2", "SKY-002", "2354770002");
@@ -150,7 +143,7 @@ public sealed class ZdcNativeFixtureTests
         Assert.Equal(wholeFolders, wholeTree.Count(record => NodeKind(record) == "directory"));
         Assert.Equal(audioFiles, audioTree.Count(record => record.Kind == CatalogRecordKind.File));
         Assert.Equal(audioFolders, audioTree.Count(record => NodeKind(record) == "directory"));
-        Assert.Equal(4 + wholeFiles + wholeFolders + audioFiles + audioFolders, records.Count);
+        Assert.Equal(3 + wholeFiles + wholeFolders + audioFiles + audioFolders, records.Count);
         return (wholeDisc, audioDisc);
     }
 
@@ -174,7 +167,7 @@ public sealed class ZdcNativeFixtureTests
         }
     }
 
-    private static CatalogRecord NewDisc(string id, string parentId, string name, string location, string code, string barcode) =>
+    private static CatalogRecord NewDisc(string id, string? parentId, string name, string location, string code, string barcode) =>
         new(id, name, CatalogRecordKind.Media)
         {
             ParentId = parentId,

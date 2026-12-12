@@ -149,6 +149,7 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         await using var source = File.OpenRead(path);
         var document = await Task.Run(() => ReadDocument(source, Path.GetFileName(path), cancellationToken),
             cancellationToken).ConfigureAwait(false);
+        metadata[ZdcCatalogMapper.CatalogMetadataKey] = document.CatalogMetadata;
         foreach (var row in document.Records)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -167,7 +168,7 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var database = ZdcCatalogMapper.ToDatabase(rows, Path.GetFileNameWithoutExtension(destinationPath));
+        var database = ZdcCatalogMapper.ToDatabase(rows, Path.GetFileNameWithoutExtension(destinationPath), metadata);
         await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         await Task.Run(() => ZdcWriter.Write(target, database, cancellationToken), cancellationToken).ConfigureAwait(false);
         return target.Length;

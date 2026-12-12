@@ -22,6 +22,7 @@ exceptions:
             zdc_empty_chained_member_exception: "A catalog member references stored data but declares zero length."
             zdc_empty_index_exception: "The required catalog index is empty."
             zdc_empty_member_name_exception: "A catalog member has no name."
+            zdc_entry_requires_disc_exception: "This format requires files to be inside a disc."
             zdc_encrypted_container_write_exception: "This format cannot export encrypted catalog data."
             zdc_encrypted_member_read_exception: "This encrypted CD Catalog Expert data cannot be imported."
             zdc_encrypted_member_write_exception: "This format cannot export encrypted catalog data."

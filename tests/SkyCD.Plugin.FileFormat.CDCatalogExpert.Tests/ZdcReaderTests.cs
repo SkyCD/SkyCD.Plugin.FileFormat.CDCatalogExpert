@@ -22,16 +22,12 @@ public sealed class ZdcReaderTests
     {
         using var stream = ZdcFixture.StreamOf(ZdcFixture.Serialize(ZdcFixture.SampleDatabase()));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
-        Assert.Equal(8, document.Records.Count);
+        Assert.Equal(7, document.Records.Count);
 
-        var catalog = Assert.Single(document.Records, r => r.Properties.TryGetValue("ZdcNodeKind", out var kind) && kind?.ToString() == "catalog");
-        Assert.Equal("Sample Catalog", catalog.Name);
-        Assert.Equal(CatalogRecordKind.Folder, catalog.Kind);
-        Assert.Null(catalog.ParentId);
-
-        var groups = document.Records.Where(r => r.Kind == CatalogRecordKind.Folder && r.ParentId is not null).ToList();
+        Assert.Equal("Sample Catalog", document.CatalogMetadata["ZdcCatalogName"]);
+        var groups = document.Records.Where(r => r.Kind == CatalogRecordKind.Folder).ToList();
         var games = Assert.Single(groups, g => g.Name == "Games");
-        Assert.Equal(catalog.Id, games.ParentId);
+        Assert.Null(games.ParentId);
 
         var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(2, media.Count);
@@ -219,7 +215,7 @@ public sealed class ZdcReaderTests
         var bytes = ZdcFixture.Serialize(ZdcFixture.SampleDatabase());
         using var stream = new NonSeekableStream(new MemoryStream(bytes));
         var document = await ZdcFixture.ReadReportAsync(plugin, stream);
-        Assert.Equal(8, document.Records.Count);
+        Assert.Equal(7, document.Records.Count);
     }
 
     [Fact]

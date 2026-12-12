@@ -164,7 +164,10 @@ public static class ZdcFixture
                 rows.Add(record);
             }
 
-            return new ZdcReportDocument(rows, (ZdcImportSummary)result.Metadata["importSummary"]!);
+            return new ZdcReportDocument(rows, (ZdcImportSummary)result.Metadata["importSummary"]!)
+            {
+                CatalogMetadata = (IReadOnlyDictionary<string, object?>)result.Metadata[ZdcCatalogMapper.CatalogMetadataKey]!
+            };
         }
         finally
         {
@@ -173,13 +176,20 @@ public static class ZdcFixture
     }
 
     public static async Task WriteReportAsync(ZdcPlugin plugin, Stream target,
-        IReadOnlyList<CatalogRecord> rows, string fileName = "catalog.zdc")
+        IReadOnlyList<CatalogRecord> rows, string fileName = "catalog.zdc", bool serializeMetadata = false)
     {
         var directory = Directory.CreateTempSubdirectory("skycd-zdc-tests");
         try
         {
             var path = Path.Combine(directory.FullName, fileName);
-            await plugin.WriteAsync(path, ReadRecordsAsync());
+            var metadata = rows is ZdcReportDocument document
+                ? new Dictionary<string, object?>
+                {
+                    [ZdcCatalogMapper.CatalogMetadataKey] = serializeMetadata
+                    ? System.Text.Json.JsonSerializer.SerializeToElement(document.CatalogMetadata) : document.CatalogMetadata
+                }
+                : null;
+            await plugin.WriteAsync(path, ReadRecordsAsync(), metadata);
             await using var file = File.OpenRead(path);
             await file.CopyToAsync(target);
         }
