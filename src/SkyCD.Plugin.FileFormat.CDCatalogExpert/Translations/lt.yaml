@@ -22,6 +22,7 @@ exceptions:
             zdc_empty_chained_member_exception: "Katalogo narys nurodo išsaugotus duomenis, bet jo deklaruotas ilgis yra nulis."
             zdc_empty_index_exception: "Privaloma katalogo rodyklė tuščia."
             zdc_empty_member_name_exception: "Katalogo narys neturi pavadinimo."
+            zdc_entry_requires_disc_exception: "Šiame formate failai turi būti disko viduje."
             zdc_encrypted_container_write_exception: "Šiuo formatu negalima eksportuoti užšifruotų katalogo duomenų."
             zdc_encrypted_member_read_exception: "Šių užšifruotų „CD Catalog Expert“ duomenų importuoti negalima."
             zdc_encrypted_member_write_exception: "Šiuo formatu negalima eksportuoti užšifruotų katalogo duomenų."

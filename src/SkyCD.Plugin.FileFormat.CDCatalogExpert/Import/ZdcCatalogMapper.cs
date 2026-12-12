@@ -628,23 +628,13 @@ public static class ZdcCatalogMapper
                     continue;
                 }
 
-                if (kind == CatalogRecordKind.Folder && string.Equals(ReadString(row.Properties, NodeKindKey), "group", StringComparison.OrdinalIgnoreCase))
+                if (kind == CatalogRecordKind.Folder)
                 {
                     Entries.Add(BuildGroup(row));
                     continue;
                 }
 
-                if (kind == CatalogRecordKind.Folder && ContainsMedia(row))
-                {
-                    Entries.Add(BuildGroup(row));
-                    continue;
-                }
-
-                var disc = BuildDiscFromSubtree(row, catalogName);
-                if (disc is not null)
-                {
-                    Entries.Add(disc);
-                }
+                throw new ZdcEntryRequiresDiscException(row.Name);
             }
         }
 
@@ -661,53 +651,6 @@ public static class ZdcCatalogMapper
             group.Children.AddRange(builder.Entries);
             return group;
         }
-
-        private ZdcDisc? BuildDiscFromSubtree(RowTree row, string catalogName)
-        {
-            var kind = row.Row.Kind;
-            if (kind == CatalogRecordKind.File)
-            {
-                var synthetic = new ZdcDisc { Name = catalogName };
-                AddTreeRows(synthetic.Tree, [row]);
-                return synthetic;
-            }
-
-            var disc = new ZdcDisc { Name = row.Name };
-            ReadDiscProperties(disc, row.Properties);
-            AddTreeRows(disc.Tree, row.Children);
-            return disc;
-        }
-
-        private void AddTreeRows(ZdcDiscTree tree, IReadOnlyList<RowTree> rows) =>
-            tree.Entries.AddRange(rows.Select(ToTreeEntry));
-
-        private static ZdcTreeEntry ToTreeEntry(RowTree row)
-        {
-            var isDirectory = row.Row.Kind != CatalogRecordKind.File;
-            var entry = new ZdcTreeEntry
-            {
-                IsDirectory = isDirectory,
-                Name = row.Name,
-                Attributes = ReadString(row.Properties, AttributesKey),
-                Modified = ReadString(row.Properties, ModifiedKey),
-                Created = ReadString(row.Properties, CreatedKey),
-                TimestampB = ReadString(row.Properties, TimestampBKey),
-                Description = ReadString(row.Properties, DescriptionKey),
-                Keywords = ReadString(row.Properties, KeywordsKey),
-                Size = isDirectory ? null : ReadSize(row.Row)
-            };
-            ReadExtensions(row.Properties, EntryExtensionsKey, entry.ExtensionAttributes);
-            foreach (var child in row.Children)
-            {
-                entry.Children.Add(ToTreeEntry(child));
-            }
-
-            return entry;
-        }
-
-        private static bool ContainsMedia(RowTree row) =>
-            row.Children.Any(child =>
-                child.Row.Kind == CatalogRecordKind.Media || ContainsMedia(child));
 
     }
 
