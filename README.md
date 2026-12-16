@@ -98,5 +98,3 @@ Saved back to a catalog:
 
   The tests build their own sample catalogs and keep a set of checked-in `.zdc` files, so running
   them needs no CD Catalog Expert installation.
-
-Licensed under [MIT](LICENSE). Bundled dependencies keep their own licenses.
