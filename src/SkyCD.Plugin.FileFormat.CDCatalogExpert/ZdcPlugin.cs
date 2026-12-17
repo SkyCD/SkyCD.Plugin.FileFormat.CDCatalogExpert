@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -41,8 +42,9 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken = default)
+        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var entries = new List<FileFormatDataLossEntry>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -158,9 +160,10 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         metadata["importSummary"] = document.Summary;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
         IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var rows = new List<CatalogRecord>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {

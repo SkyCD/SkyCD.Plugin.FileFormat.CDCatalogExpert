@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -191,7 +192,7 @@ public sealed class ZdcWriterTests
         try
         {
             await Assert.ThrowsAnyAsync<IOException>(() => plugin.WriteAsync(path,
-                AsyncEnumerable.Empty<SkyCD.SDK.Capabilities.Catalog.CatalogRecord>()));
+                new InMemoryCatalogRepository()));
             Assert.Empty(await File.ReadAllBytesAsync(path));
         }
         finally

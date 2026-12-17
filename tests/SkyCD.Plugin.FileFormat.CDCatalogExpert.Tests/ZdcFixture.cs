@@ -1,3 +1,5 @@
+using System.Linq;
+using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -189,7 +191,7 @@ public static class ZdcFixture
                     ? System.Text.Json.JsonSerializer.SerializeToElement(document.CatalogMetadata) : document.CatalogMetadata
                 }
                 : null;
-            await plugin.WriteAsync(path, ReadRecordsAsync(), metadata);
+            await plugin.WriteAsync(path, new InMemoryCatalogRepository(await ReadRecordsAsync().ToArrayAsync()), metadata);
             await using var file = File.OpenRead(path);
             await file.CopyToAsync(target);
         }
