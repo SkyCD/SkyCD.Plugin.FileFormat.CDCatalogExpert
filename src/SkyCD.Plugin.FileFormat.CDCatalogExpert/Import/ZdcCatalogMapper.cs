@@ -419,7 +419,7 @@ public static class ZdcCatalogMapper
         {
             ParentId = parentId,
             Size = size,
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 

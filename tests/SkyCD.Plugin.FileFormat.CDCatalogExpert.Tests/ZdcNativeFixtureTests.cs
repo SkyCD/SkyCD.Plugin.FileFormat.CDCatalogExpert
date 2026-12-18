@@ -92,7 +92,7 @@ public sealed class ZdcNativeFixtureTests
         {
             new("group", "SkyCD Fixtures", CatalogRecordKind.Folder)
             {
-                Properties = new Dictionary<string, object?> { [ZdcCatalogMapper.NodeKindKey] = "group" }
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection { [ZdcCatalogMapper.NodeKindKey] = "group" }
             },
             NewDisc("whole", null, "_skycd-source", "Shelf A1", "SKY-001", "2354770001"),
             NewDisc("audio", "group", "_Audio", "Drawer B2", "SKY-002", "2354770002")
@@ -171,7 +171,7 @@ public sealed class ZdcNativeFixtureTests
         new(id, name, CatalogRecordKind.Media)
         {
             ParentId = parentId,
-            Properties = new Dictionary<string, object?>
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
                 [KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = location },
                 [ZdcCatalogMapper.IndexCodeKey] = code,
@@ -194,7 +194,7 @@ public sealed class ZdcNativeFixtureTests
             {
                 ParentId = parentId,
                 Size = 100 + index,
-                Properties = new Dictionary<string, object?> { [ZdcCatalogMapper.AttributesKey] = "32" }
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection { [ZdcCatalogMapper.AttributesKey] = "32" }
             });
         }
     }
