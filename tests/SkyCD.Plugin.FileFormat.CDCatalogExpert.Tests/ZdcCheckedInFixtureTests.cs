@@ -95,8 +95,9 @@ public sealed class ZdcCheckedInFixtureTests
             var props = actual.Properties;
             foreach (var field in expectedMedia.GetProperty("fields").EnumerateObject())
             {
-                var value = field.Name == KnownPropertyKeys.ItemLocation
-                    ? (props.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name
+                var value = field.Name == ZdcCatalogMapper.ItemLocationKey
+                    ? Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(
+                        props.GetValueOrDefault(ZdcCatalogMapper.ItemLocationKey))["name"]?.ToString()
                     : props[field.Name]?.ToString();
                 Assert.Equal(field.Value.GetString(), value);
             }

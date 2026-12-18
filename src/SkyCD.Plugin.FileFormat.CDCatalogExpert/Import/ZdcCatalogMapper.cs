@@ -63,6 +63,7 @@ public static class ZdcCatalogMapper
     internal const string CoverMemberKey = "ZdcCoverMember";
     internal const string CoverKey = "ZdcCover";
     internal const string KeywordsKey = "ZdcKeywords";
+    internal const string ItemLocationKey = "skycd.item_location";
     internal const string IndexCodeKey = "ZdcIndexCode";
     internal const string BarcodeKey = "ZdcBarcode";
     internal const string RatingKey = "ZdcRating";
@@ -203,7 +204,10 @@ public static class ZdcCatalogMapper
         SetIfNotEmpty(properties, KeywordsKey, disc.Keywords);
         if (!string.IsNullOrWhiteSpace(disc.StorageLocation))
         {
-            properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = disc.StorageLocation };
+            properties[ItemLocationKey] = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["name"] = disc.StorageLocation
+            };
         }
         SetIfNotEmpty(properties, IndexCodeKey, disc.IndexCode);
         SetIfNotEmpty(properties, BarcodeKey, disc.Barcode);
@@ -692,7 +696,7 @@ public static class ZdcCatalogMapper
         disc.ScanFlagG = ReadString(properties, ScanFlagGKey);
         disc.CoverMemberName = ReadString(properties, CoverMemberKey);
         disc.Keywords = ReadString(properties, KeywordsKey);
-        disc.StorageLocation = (properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name;
+        disc.StorageLocation = ReadLocationName(properties.GetValueOrDefault(ItemLocationKey));
         disc.IndexCode = ReadString(properties, IndexCodeKey);
         disc.Barcode = ReadString(properties, BarcodeKey);
         disc.Rating = ReadString(properties, RatingKey);
@@ -710,6 +714,53 @@ public static class ZdcCatalogMapper
             }
         }
     }
+
+    private static string? ReadLocationName(object? value)
+    {
+        switch (value)
+        {
+            case JsonElement { ValueKind: JsonValueKind.Object } element:
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (string.Equals(property.Name, "name", StringComparison.OrdinalIgnoreCase) &&
+                        property.Value.ValueKind == JsonValueKind.String)
+                    {
+                        return property.Value.GetString();
+                    }
+                }
+
+                return null;
+            case IReadOnlyDictionary<string, object?> readOnly:
+                foreach (var pair in readOnly)
+                {
+                    if (string.Equals(pair.Key, "name", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ReadLocationString(pair.Value);
+                    }
+                }
+
+                return null;
+            case System.Collections.IDictionary dictionary:
+                foreach (System.Collections.DictionaryEntry pair in dictionary)
+                {
+                    if (string.Equals(pair.Key?.ToString(), "name", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ReadLocationString(pair.Value);
+                    }
+                }
+
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private static string? ReadLocationString(object? value) => value switch
+    {
+        string text => text,
+        JsonElement { ValueKind: JsonValueKind.String } element => element.GetString(),
+        _ => null
+    };
 
     private static ZdcTreeEntry IndexBuilderToTreeEntry(RowTree row)
     {
