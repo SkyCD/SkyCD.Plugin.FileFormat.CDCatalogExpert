@@ -149,7 +149,8 @@ public sealed class ZdcNativeFixtureTests
 
     private static void AssertDiscMetadata(CatalogRecord disc, string location, string indexCode, string barcode)
     {
-        Assert.Equal(location, Assert.IsType<ItemLocation>(disc.Properties[KnownPropertyKeys.ItemLocation]).Name);
+        Assert.Equal(location, Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(
+            disc.Properties[ZdcCatalogMapper.ItemLocationKey])["name"]);
         Assert.Equal(indexCode, disc.Properties[ZdcCatalogMapper.IndexCodeKey]);
         Assert.Equal(barcode, disc.Properties[ZdcCatalogMapper.BarcodeKey]);
         Assert.False(disc.Properties.ContainsKey(ZdcCatalogMapper.CoverKey));
@@ -173,7 +174,7 @@ public sealed class ZdcNativeFixtureTests
             ParentId = parentId,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
-                [KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = location },
+                [ZdcCatalogMapper.ItemLocationKey] = new Dictionary<string, object?> { ["name"] = location },
                 [ZdcCatalogMapper.IndexCodeKey] = code,
                 [ZdcCatalogMapper.BarcodeKey] = barcode
             }

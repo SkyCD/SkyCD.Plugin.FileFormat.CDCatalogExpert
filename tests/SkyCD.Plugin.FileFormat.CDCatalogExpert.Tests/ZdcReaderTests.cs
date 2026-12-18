@@ -1,4 +1,3 @@
-using SkyCD.SDK.Properties;
 using System;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
@@ -8,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert;
 using Xunit;
+using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
 
@@ -67,7 +67,7 @@ public sealed class ZdcReaderTests
         Assert.Equal("0", props["ZdcScanFlagB"]?.ToString());
         Assert.Equal("1", props["ZdcScanFlagG"]?.ToString());
         Assert.Equal("games, retro", props["ZdcKeywords"]?.ToString());
-        Assert.Equal("Shelf 1", (props.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name);
+        Assert.Equal("Shelf 1", Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(props.GetValueOrDefault(ZdcCatalogMapper.ItemLocationKey))["name"]);
         Assert.Equal("IDX-1", props["ZdcIndexCode"]?.ToString());
         Assert.Equal("0001234567890", props["ZdcBarcode"]?.ToString());
         Assert.Equal("5", props["ZdcRating"]?.ToString());
