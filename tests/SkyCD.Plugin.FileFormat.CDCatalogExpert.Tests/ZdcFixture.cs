@@ -1,4 +1,5 @@
 using System.Linq;
+using SkyCD.SDK.Models;
 using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
@@ -159,16 +160,17 @@ public static class ZdcFixture
                 await source.CopyToAsync(file, cancellationToken);
             }
 
-            var result = plugin.ReadAsync(path, cancellationToken);
-            var rows = new List<CatalogRecord>();
-            await foreach (var record in result.Records.WithCancellation(cancellationToken))
+            using var result = new InMemoryCatalogRepository();
+            await plugin.ReadAsync(path, result, cancellationToken);
+            var rows = new List<CatalogItem>();
+            await foreach (var record in result.Items.GetAll(cancellationToken).WithCancellation(cancellationToken))
             {
                 rows.Add(record);
             }
 
-            return new ZdcReportDocument(rows, (ZdcImportSummary)result.Metadata["importSummary"]!)
+            return new ZdcReportDocument(rows, (ZdcImportSummary)result.Properties["importSummary"]!)
             {
-                CatalogMetadata = (IReadOnlyDictionary<string, object?>)result.Metadata[ZdcCatalogMapper.CatalogMetadataKey]!
+                CatalogMetadata = (IReadOnlyDictionary<string, object?>)result.Properties[ZdcCatalogMapper.CatalogMetadataKey]!
             };
         }
         finally
@@ -178,7 +180,7 @@ public static class ZdcFixture
     }
 
     public static async Task WriteReportAsync(ZdcPlugin plugin, Stream target,
-        IReadOnlyList<CatalogRecord> rows, string fileName = "catalog.zdc", bool serializeMetadata = false)
+        IReadOnlyList<CatalogItem> rows, string fileName = "catalog.zdc", bool serializeMetadata = false)
     {
         var directory = Directory.CreateTempSubdirectory("skycd-zdc-tests");
         try
@@ -191,7 +193,9 @@ public static class ZdcFixture
                     ? System.Text.Json.JsonSerializer.SerializeToElement(document.CatalogMetadata) : document.CatalogMetadata
                 }
                 : null;
-            await plugin.WriteAsync(path, new InMemoryCatalogRepository(await ReadRecordsAsync().ToArrayAsync()), metadata);
+            using var catalog = new InMemoryCatalogRepository(await ReadRecordsAsync().ToArrayAsync(),
+                metadata is null ? null : new SkyCD.SDK.Properties.PropertiesCollection(metadata));
+            await plugin.WriteAsync(path, catalog);
             await using var file = File.OpenRead(path);
             await file.CopyToAsync(target);
         }
@@ -200,7 +204,7 @@ public static class ZdcFixture
             directory.Delete(recursive: true);
         }
 
-        async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync()
+        async IAsyncEnumerable<CatalogItem> ReadRecordsAsync()
         {
             await Task.CompletedTask;
             foreach (var row in rows)

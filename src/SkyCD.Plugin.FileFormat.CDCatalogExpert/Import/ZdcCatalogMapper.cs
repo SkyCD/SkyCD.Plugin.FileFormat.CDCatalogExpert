@@ -1,4 +1,5 @@
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
@@ -63,6 +64,7 @@ public static class ZdcCatalogMapper
     internal const string CoverMemberKey = "ZdcCoverMember";
     internal const string CoverKey = "ZdcCover";
     internal const string KeywordsKey = "ZdcKeywords";
+    internal const string ItemLocationKey = "skycd.item_location";
     internal const string IndexCodeKey = "ZdcIndexCode";
     internal const string BarcodeKey = "ZdcBarcode";
     internal const string RatingKey = "ZdcRating";
@@ -85,7 +87,7 @@ public static class ZdcCatalogMapper
         ArgumentNullException.ThrowIfNull(database);
 
         var catalog = readResult.Catalog;
-        var rows = new List<CatalogRecord>();
+        var rows = new List<CatalogItem>();
         var counts = new Counters();
 
         var catalogProperties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
@@ -132,7 +134,7 @@ public static class ZdcCatalogMapper
     }
 
     private static void AddIndexEntries(
-        List<CatalogRecord> rows,
+        List<CatalogItem> rows,
         IReadOnlyList<ZdcCatalogEntry> entries,
         string? parentId,
         string indexPath,
@@ -152,7 +154,7 @@ public static class ZdcCatalogMapper
                         };
                         SetIfNotEmpty(properties, GroupTimestampKey, group.Timestamp);
                         SetExtensions(properties, GroupExtensionsKey, group.ExtensionAttributes);
-                        rows.Add(CreateRecord(id, parentId, CatalogRecordKind.Folder, group.Name, "0", properties));
+                        rows.Add(CreateRecord(id, parentId, CatalogItemKind.Folder, group.Name, "0", properties));
                         counts.Groups++;
                         AddIndexEntries(rows, group.Children, id, path, counts);
                         break;
@@ -161,7 +163,7 @@ public static class ZdcCatalogMapper
                 case ZdcDisc disc:
                     {
                         var id = $"zdc:media/{path}";
-                        rows.Add(CreateRecord(id, parentId, CatalogRecordKind.Media, disc.Name, "0", BuildDiscProperties(disc)));
+                        rows.Add(CreateRecord(id, parentId, CatalogItemKind.Media, disc.Name, "0", BuildDiscProperties(disc)));
                         counts.Discs++;
                         AddTreeEntries(rows, disc.Tree.Entries, id, id, counts);
                         break;
@@ -203,7 +205,10 @@ public static class ZdcCatalogMapper
         SetIfNotEmpty(properties, KeywordsKey, disc.Keywords);
         if (!string.IsNullOrWhiteSpace(disc.StorageLocation))
         {
-            properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = disc.StorageLocation };
+            properties[ItemLocationKey] = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["name"] = disc.StorageLocation
+            };
         }
         SetIfNotEmpty(properties, IndexCodeKey, disc.IndexCode);
         SetIfNotEmpty(properties, BarcodeKey, disc.Barcode);
@@ -218,7 +223,7 @@ public static class ZdcCatalogMapper
     }
 
     private static void AddTreeEntries(
-        List<CatalogRecord> rows,
+        List<CatalogItem> rows,
         IReadOnlyList<ZdcTreeEntry> entries,
         string parentId,
         string pathBase,
@@ -228,7 +233,7 @@ public static class ZdcCatalogMapper
         {
             var entry = entries[i];
             var path = $"{pathBase}/{i}";
-            var kind = entry.IsDirectory ? CatalogRecordKind.Folder : CatalogRecordKind.File;
+            var kind = entry.IsDirectory ? CatalogItemKind.Folder : CatalogItemKind.File;
             var id = $"zdc:tree/{path}";
             var size = entry.IsDirectory ? "0" : entry.Size ?? "0";
             rows.Add(CreateRecord(id, parentId, kind, entry.Name, size, BuildTreeProperties(entry)));
@@ -257,7 +262,7 @@ public static class ZdcCatalogMapper
     }
 
     /// <summary>Rebuilds a container from the catalog records.</summary>
-    public static ZdcDatabase ToDatabase(IReadOnlyList<CatalogRecord> rows, string? fileStem,
+    public static ZdcDatabase ToDatabase(IReadOnlyList<CatalogItem> rows, string? fileStem,
         IReadOnlyDictionary<string, object?>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -397,10 +402,10 @@ public static class ZdcCatalogMapper
         return unsupported;
     }
 
-    private static CatalogRecord CreateRecord(
+    private static CatalogItem CreateRecord(
         string nodeId,
         string? parentId,
-        CatalogRecordKind kind,
+        CatalogItemKind kind,
         string name,
         string sizeBytes,
         Dictionary<string, object?> properties)
@@ -415,7 +420,7 @@ public static class ZdcCatalogMapper
             }
         }
 
-        return new CatalogRecord(nodeId, name, kind)
+        return new CatalogItem(nodeId, name, kind)
         {
             ParentId = parentId,
             Size = size,
@@ -530,13 +535,13 @@ public static class ZdcCatalogMapper
     {
         private readonly Dictionary<string, RowTree> byId = new(StringComparer.Ordinal);
 
-        private RowTree(CatalogRecord row, string id)
+        private RowTree(CatalogItem row, string id)
         {
             Row = row;
             Id = id;
         }
 
-        public CatalogRecord Row { get; }
+        public CatalogItem Row { get; }
 
         public string Id { get; }
 
@@ -548,9 +553,9 @@ public static class ZdcCatalogMapper
 
         public List<RowTree> Roots { get; } = [];
 
-        public static RowTree Build(IReadOnlyList<CatalogRecord> rows)
+        public static RowTree Build(IReadOnlyList<CatalogItem> rows)
         {
-            var root = new RowTree(new CatalogRecord("<root>", string.Empty, CatalogRecordKind.Folder), "<root>");
+            var root = new RowTree(new CatalogItem("<root>", string.Empty, CatalogItemKind.Folder), "<root>");
             var all = new List<RowTree>(rows.Count);
             foreach (var row in rows)
             {
@@ -622,13 +627,13 @@ public static class ZdcCatalogMapper
             foreach (var row in rows)
             {
                 var kind = row.Row.Kind;
-                if (kind == CatalogRecordKind.Media)
+                if (kind == CatalogItemKind.Media)
                 {
                     Entries.Add(BuildDisc(row, catalogName));
                     continue;
                 }
 
-                if (kind == CatalogRecordKind.Folder)
+                if (kind == CatalogItemKind.Folder)
                 {
                     Entries.Add(BuildGroup(row));
                     continue;
@@ -692,7 +697,7 @@ public static class ZdcCatalogMapper
         disc.ScanFlagG = ReadString(properties, ScanFlagGKey);
         disc.CoverMemberName = ReadString(properties, CoverMemberKey);
         disc.Keywords = ReadString(properties, KeywordsKey);
-        disc.StorageLocation = (properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name;
+        disc.StorageLocation = ReadLocationName(properties.GetValueOrDefault(ItemLocationKey));
         disc.IndexCode = ReadString(properties, IndexCodeKey);
         disc.Barcode = ReadString(properties, BarcodeKey);
         disc.Rating = ReadString(properties, RatingKey);
@@ -711,9 +716,56 @@ public static class ZdcCatalogMapper
         }
     }
 
+    private static string? ReadLocationName(object? value)
+    {
+        switch (value)
+        {
+            case JsonElement { ValueKind: JsonValueKind.Object } element:
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (string.Equals(property.Name, "name", StringComparison.OrdinalIgnoreCase) &&
+                        property.Value.ValueKind == JsonValueKind.String)
+                    {
+                        return property.Value.GetString();
+                    }
+                }
+
+                return null;
+            case IReadOnlyDictionary<string, object?> readOnly:
+                foreach (var pair in readOnly)
+                {
+                    if (string.Equals(pair.Key, "name", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ReadLocationString(pair.Value);
+                    }
+                }
+
+                return null;
+            case System.Collections.IDictionary dictionary:
+                foreach (System.Collections.DictionaryEntry pair in dictionary)
+                {
+                    if (string.Equals(pair.Key?.ToString(), "name", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ReadLocationString(pair.Value);
+                    }
+                }
+
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private static string? ReadLocationString(object? value) => value switch
+    {
+        string text => text,
+        JsonElement { ValueKind: JsonValueKind.String } element => element.GetString(),
+        _ => null
+    };
+
     private static ZdcTreeEntry IndexBuilderToTreeEntry(RowTree row)
     {
-        var isDirectory = row.Row.Kind != CatalogRecordKind.File;
+        var isDirectory = row.Row.Kind != CatalogItemKind.File;
         var entry = new ZdcTreeEntry
         {
             IsDirectory = isDirectory,
@@ -735,7 +787,7 @@ public static class ZdcCatalogMapper
         return entry;
     }
 
-    internal static string ReadSize(CatalogRecord record)
+    internal static string ReadSize(CatalogItem record)
     {
         if (record.Size == long.MaxValue &&
             record.Properties.TryGetValue(KnownPropertyKeys.Size, out var rawSize) &&

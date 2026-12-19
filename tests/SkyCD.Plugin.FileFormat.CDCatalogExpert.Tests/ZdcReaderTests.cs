@@ -1,5 +1,5 @@
-using SkyCD.SDK.Properties;
 using System;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.IO;
@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert;
 using Xunit;
+using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
 
@@ -25,19 +26,19 @@ public sealed class ZdcReaderTests
         Assert.Equal(7, document.Records.Count);
 
         Assert.Equal("Sample Catalog", document.CatalogMetadata["ZdcCatalogName"]);
-        var groups = document.Records.Where(r => r.Kind == CatalogRecordKind.Folder).ToList();
+        var groups = document.Records.Where(r => r.Kind == CatalogItemKind.Folder).ToList();
         var games = Assert.Single(groups, g => g.Name == "Games");
         Assert.Null(games.ParentId);
 
-        var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
+        var media = document.Records.Where(r => r.Kind == CatalogItemKind.Media).ToList();
         Assert.Equal(2, media.Count);
         Assert.All(media, m => Assert.Equal(games.Id, m.ParentId));
 
-        var files = document.Records.Where(r => r.Kind == CatalogRecordKind.File).ToList();
+        var files = document.Records.Where(r => r.Kind == CatalogItemKind.File).ToList();
         Assert.Equal(2, files.Count);
         Assert.Contains(files, f => f.Name == "readme.txt");
         Assert.Contains(files, f => f.Name == "file-6ba7b810.txt");
-        Assert.Single(document.Records, r => r.Name == "Empty" && r.Kind == CatalogRecordKind.Folder);
+        Assert.Single(document.Records, r => r.Name == "Empty" && r.Kind == CatalogItemKind.Folder);
 
         Assert.Equal(7, document.Summary.ImportedRecordsCount);
         Assert.Equal(7, document.Summary.TotalRecordsRead);
@@ -67,7 +68,7 @@ public sealed class ZdcReaderTests
         Assert.Equal("0", props["ZdcScanFlagB"]?.ToString());
         Assert.Equal("1", props["ZdcScanFlagG"]?.ToString());
         Assert.Equal("games, retro", props["ZdcKeywords"]?.ToString());
-        Assert.Equal("Shelf 1", (props.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation)?.Name);
+        Assert.Equal("Shelf 1", Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(props.GetValueOrDefault(ZdcCatalogMapper.ItemLocationKey))["name"]);
         Assert.Equal("IDX-1", props["ZdcIndexCode"]?.ToString());
         Assert.Equal("0001234567890", props["ZdcBarcode"]?.ToString());
         Assert.Equal("5", props["ZdcRating"]?.ToString());

@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -74,10 +75,10 @@ public sealed class ZdcWriterTests
     [Fact]
     public async Task WriteAsync_FreshRows_WritesNeutralDefaultsAndReadsBack()
     {
-        var rows = new List<CatalogRecord>
+        var rows = new List<CatalogItem>
         {
-            new("media:fresh", "fresh", CatalogRecordKind.Media),
-            new("file:fresh/disc.xml", "disc.xml", CatalogRecordKind.File) { ParentId = "media:fresh" }
+            new("media:fresh", "fresh", CatalogItemKind.Media),
+            new("file:fresh/disc.xml", "disc.xml", CatalogItemKind.File) { ParentId = "media:fresh" }
         };
 
         using var target = new MemoryStream();
@@ -96,7 +97,7 @@ public sealed class ZdcWriterTests
     public async Task WriteAsync_RootFileIsRejectedWithoutInventingADisc()
     {
         using var target = new MemoryStream();
-        CatalogRecord[] rows = [new("file", "root.txt", CatalogRecordKind.File)];
+        CatalogItem[] rows = [new("file", "root.txt", CatalogItemKind.File)];
         await Assert.ThrowsAsync<ZdcEntryRequiresDiscException>(() => ZdcFixture.WriteReportAsync(plugin, target, rows));
         Assert.Equal(0, target.Length);
     }
@@ -105,13 +106,13 @@ public sealed class ZdcWriterTests
     public async Task WriteAsync_EmptyRootFolderRemainsAFolder()
     {
         using var target = new MemoryStream();
-        CatalogRecord[] rows = [new("folder", "Library", CatalogRecordKind.Folder)];
+        CatalogItem[] rows = [new("folder", "Library", CatalogItemKind.Folder)];
         await ZdcFixture.WriteReportAsync(plugin, target, rows);
         target.Position = 0;
         var restored = await ZdcFixture.ReadReportAsync(plugin, target);
         var folder = Assert.Single(restored.Records);
         Assert.Equal("Library", folder.Name);
-        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Equal(CatalogItemKind.Folder, folder.Kind);
         Assert.Null(folder.ParentId);
     }
 
@@ -172,9 +173,9 @@ public sealed class ZdcWriterTests
     [Fact]
     public async Task WriteAsync_NonRepresentableCharacter_ReturnsFailure()
     {
-        var rows = new List<CatalogRecord>
+        var rows = new List<CatalogItem>
         {
-            new("media:1", "Disc \u4E2D", CatalogRecordKind.Media)
+            new("media:1", "Disc \u4E2D", CatalogItemKind.Media)
         };
 
         using var target = new MemoryStream();
@@ -182,7 +183,7 @@ public sealed class ZdcWriterTests
         Assert.Contains("Windows-1252", error.Message);
     }
 
-    private static IReadOnlyDictionary<string, object?> Properties(CatalogRecord row) =>
+    private static IReadOnlyDictionary<string, object?> Properties(CatalogItem row) =>
         row.Properties;
 
     [Fact]
