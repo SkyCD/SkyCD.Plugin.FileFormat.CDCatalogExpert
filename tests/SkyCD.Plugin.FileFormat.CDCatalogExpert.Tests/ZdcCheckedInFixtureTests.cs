@@ -1,4 +1,5 @@
 using SkyCD.SDK.Properties;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using System;
@@ -58,7 +59,7 @@ public sealed class ZdcCheckedInFixtureTests
         using var readStream = ZdcFixture.StreamOf(bytes);
         var document = await ZdcFixture.ReadReportAsync(plugin, readStream, "sample.zdc");
         Assert.Equal("Sample Catalog", document.CatalogMetadata["ZdcCatalogName"]);
-        Assert.Equal(2, document.Records.Count(r => r.Kind == CatalogRecordKind.Media));
+        Assert.Equal(2, document.Records.Count(r => r.Kind == CatalogItemKind.Media));
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public sealed class ZdcCheckedInFixtureTests
 
         Assert.Equal(expected.GetProperty("catalogName").GetString(), document.CatalogMetadata["ZdcCatalogName"]);
 
-        var media = document.Records.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
+        var media = document.Records.Where(r => r.Kind == CatalogItemKind.Media).ToList();
         Assert.Equal(expected.GetProperty("media").GetArrayLength(), media.Count);
         foreach (var expectedMedia in expected.GetProperty("media").EnumerateArray())
         {
@@ -103,7 +104,7 @@ public sealed class ZdcCheckedInFixtureTests
             }
         }
 
-        var files = document.Records.Where(r => r.Kind == CatalogRecordKind.File).ToList();
+        var files = document.Records.Where(r => r.Kind == CatalogItemKind.File).ToList();
         Assert.Equal(expected.GetProperty("files").GetArrayLength(), files.Count);
         foreach (var expectedFile in expected.GetProperty("files").EnumerateArray())
         {
@@ -156,7 +157,7 @@ public sealed class ZdcCheckedInFixtureTests
         Assert.NotEmpty(result.Message ?? string.Empty);
     }
 
-    private static string? Kind(CatalogRecord row) =>
+    private static string? Kind(CatalogItem row) =>
         row.Properties.TryGetValue("ZdcNodeKind", out var kind)
             ? kind?.ToString()
             : null;

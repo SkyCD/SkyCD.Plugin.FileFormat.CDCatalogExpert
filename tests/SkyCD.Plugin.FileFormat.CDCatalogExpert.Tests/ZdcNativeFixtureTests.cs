@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
@@ -77,7 +78,7 @@ public sealed class ZdcNativeFixtureTests
             record => record.Name == "alpha_008" && record.ParentId == audioDisc.Id);
         var audioFile = Assert.Single(document.Records,
             record => record.Name == "alpha_audio_0322.wav" && record.ParentId == audioDirectory.Id);
-        Assert.Equal(CatalogRecordKind.File, audioFile.Kind);
+        Assert.Equal(CatalogItemKind.File, audioFile.Kind);
         Assert.Equal("114177", ZdcCatalogMapper.ReadSize(audioFile));
         Assert.Equal("32", audioFile.Properties[ZdcCatalogMapper.AttributesKey]);
         Assert.Equal("1560229738", audioFile.Properties[ZdcCatalogMapper.ModifiedKey]);
@@ -88,9 +89,9 @@ public sealed class ZdcNativeFixtureTests
     [Fact]
     public async Task WriteAsync_SimilarCatalog_WritesGroupedDiscsAndMultiChunkTrees()
     {
-        var rows = new List<CatalogRecord>
+        var rows = new List<CatalogItem>
         {
-            new("group", "SkyCD Fixtures", CatalogRecordKind.Folder)
+            new("group", "SkyCD Fixtures", CatalogItemKind.Folder)
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection { [ZdcCatalogMapper.NodeKindKey] = "group" }
             },
@@ -120,14 +121,14 @@ public sealed class ZdcNativeFixtureTests
         Assert.Equal("32", file.Properties[ZdcCatalogMapper.AttributesKey]);
     }
 
-    private static (CatalogRecord WholeDisc, CatalogRecord AudioDisc) AssertHierarchy(
-        IReadOnlyList<CatalogRecord> records, int wholeFiles, int wholeFolders, int audioFiles, int audioFolders)
+    private static (CatalogItem WholeDisc, CatalogItem AudioDisc) AssertHierarchy(
+        IReadOnlyList<CatalogItem> records, int wholeFiles, int wholeFolders, int audioFiles, int audioFolders)
     {
         var group = Assert.Single(records, record => NodeKind(record) == "group");
         Assert.Equal("SkyCD Fixtures", group.Name);
         Assert.Null(group.ParentId);
 
-        var discs = records.Where(record => record.Kind == CatalogRecordKind.Media).ToList();
+        var discs = records.Where(record => record.Kind == CatalogItemKind.Media).ToList();
         Assert.Equal(2, discs.Count);
         var wholeDisc = Assert.Single(discs, record => record.Name == "_skycd-source");
         var audioDisc = Assert.Single(discs, record => record.Name == "_Audio");
@@ -139,15 +140,15 @@ public sealed class ZdcNativeFixtureTests
         var childrenByParent = records.ToLookup(record => record.ParentId);
         var wholeTree = Descendants(wholeDisc.Id, childrenByParent).ToList();
         var audioTree = Descendants(audioDisc.Id, childrenByParent).ToList();
-        Assert.Equal(wholeFiles, wholeTree.Count(record => record.Kind == CatalogRecordKind.File));
+        Assert.Equal(wholeFiles, wholeTree.Count(record => record.Kind == CatalogItemKind.File));
         Assert.Equal(wholeFolders, wholeTree.Count(record => NodeKind(record) == "directory"));
-        Assert.Equal(audioFiles, audioTree.Count(record => record.Kind == CatalogRecordKind.File));
+        Assert.Equal(audioFiles, audioTree.Count(record => record.Kind == CatalogItemKind.File));
         Assert.Equal(audioFolders, audioTree.Count(record => NodeKind(record) == "directory"));
         Assert.Equal(3 + wholeFiles + wholeFolders + audioFiles + audioFolders, records.Count);
         return (wholeDisc, audioDisc);
     }
 
-    private static void AssertDiscMetadata(CatalogRecord disc, string location, string indexCode, string barcode)
+    private static void AssertDiscMetadata(CatalogItem disc, string location, string indexCode, string barcode)
     {
         Assert.Equal(location, Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(
             disc.Properties[ZdcCatalogMapper.ItemLocationKey])["name"]);
@@ -156,7 +157,7 @@ public sealed class ZdcNativeFixtureTests
         Assert.False(disc.Properties.ContainsKey(ZdcCatalogMapper.CoverKey));
     }
 
-    private static IEnumerable<CatalogRecord> Descendants(string parentId, ILookup<string?, CatalogRecord> children)
+    private static IEnumerable<CatalogItem> Descendants(string parentId, ILookup<string?, CatalogItem> children)
     {
         foreach (var child in children[parentId])
         {
@@ -168,8 +169,8 @@ public sealed class ZdcNativeFixtureTests
         }
     }
 
-    private static CatalogRecord NewDisc(string id, string? parentId, string name, string location, string code, string barcode) =>
-        new(id, name, CatalogRecordKind.Media)
+    private static CatalogItem NewDisc(string id, string? parentId, string name, string location, string code, string barcode) =>
+        new(id, name, CatalogItemKind.Media)
         {
             ParentId = parentId,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection
@@ -180,18 +181,18 @@ public sealed class ZdcNativeFixtureTests
             }
         };
 
-    private static void AddDiscTree(List<CatalogRecord> rows, string discId, int fileCount, int folderCount)
+    private static void AddDiscTree(List<CatalogItem> rows, string discId, int fileCount, int folderCount)
     {
         for (var index = 0; index < folderCount; index++)
         {
             var name = $"{discId}-{index}";
-            rows.Add(new CatalogRecord(name, name, CatalogRecordKind.Folder) { ParentId = discId });
+            rows.Add(new CatalogItem(name, name, CatalogItemKind.Folder) { ParentId = discId });
         }
 
         for (var index = 0; index < fileCount; index++)
         {
             var parentId = $"{discId}-{index % folderCount}";
-            rows.Add(new CatalogRecord($"{discId}/file-{index}", FileName(index), CatalogRecordKind.File)
+            rows.Add(new CatalogItem($"{discId}/file-{index}", FileName(index), CatalogItemKind.File)
             {
                 ParentId = parentId,
                 Size = 100 + index,
@@ -218,6 +219,6 @@ public sealed class ZdcNativeFixtureTests
         Assert.Equal(sha256, Convert.ToHexString(SHA256.HashData(member.Payload)));
     }
 
-    private static string? NodeKind(CatalogRecord record) =>
+    private static string? NodeKind(CatalogItem record) =>
         record.Properties.GetValueOrDefault(ZdcCatalogMapper.NodeKindKey) as string;
 }

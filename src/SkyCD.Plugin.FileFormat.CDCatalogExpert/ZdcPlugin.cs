@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,9 +43,9 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var entries = new List<FileFormatDataLossEntry>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -138,13 +139,17 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         }
     }
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, metadata, cancellationToken), cancellationToken);
+        foreach (var (name, value) in metadata)
+        {
+            catalog.Properties[name] = value;
+        }
     }
 
-    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string path,
+    private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string path,
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -160,18 +165,18 @@ public sealed class ZdcPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         metadata["importSummary"] = document.Summary;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
-        var rows = new List<CatalogRecord>();
+        var records = catalog.Items.GetAll(cancellationToken);
+        var rows = new List<CatalogItem>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
             rows.Add(record);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var database = ZdcCatalogMapper.ToDatabase(rows, Path.GetFileNameWithoutExtension(destinationPath), metadata);
+        var database = ZdcCatalogMapper.ToDatabase(rows, Path.GetFileNameWithoutExtension(destinationPath), catalog.Properties);
         await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         await Task.Run(() => ZdcWriter.Write(target, database, cancellationToken), cancellationToken).ConfigureAwait(false);
         return target.Length;
