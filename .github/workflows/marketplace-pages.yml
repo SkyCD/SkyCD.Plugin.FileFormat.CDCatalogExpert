@@ -24,6 +24,6 @@ jobs:
     uses: SkyCD/marketplace-feed-action/.github/workflows/publish.yml@main
     with:
       publish: true
-      display-name: 'CD Catalog Expert'
+      display-name: 'CD Catalog Expert Fileformats'
       min-host-version: '3.0.0'
       min-host-version-since: '0.1.6'

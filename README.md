@@ -4,7 +4,7 @@
 [![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.CDCatalogExpert/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.CDCatalogExpert/releases)
 [![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-# CD Catalog Expert
+# CD Catalog Expert Fileformats
 
 This plugin lets SkyCD open and save catalogs made by [CD Catalog Expert](https://www.zero2000.com/cd-catalog-expert/),
 a program that keeps a list of what is on your discs, folders and drives. Those catalog files use
@@ -17,7 +17,7 @@ works too, so you can change the list in SkyCD and hand the same file to CD Cata
 ### From the SkyCD marketplace (recommended)
 
 1. Open SkyCD and go to **Options → Plugins**.
-2. Search for "CD Catalog Expert" in the marketplace and choose **Install**.
+2. Search for "CD Catalog Expert Fileformats" in the marketplace and choose **Install**.
 3. SkyCD activates the plugin; restart is not required.
 
 ### Manual installation
