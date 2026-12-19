@@ -10,7 +10,7 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>CD Catalog Expert</AssemblyTitle>
+        <AssemblyTitle>CD Catalog Expert Fileformats</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
         <Version>0.1.7</Version>
