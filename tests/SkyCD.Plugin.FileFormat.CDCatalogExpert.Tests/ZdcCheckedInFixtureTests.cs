@@ -1,6 +1,6 @@
-using SkyCD.SDK.Properties;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Database.Catalog.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
+
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using System;
 using System.Collections.Generic;

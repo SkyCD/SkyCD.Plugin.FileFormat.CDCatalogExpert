@@ -1,6 +1,6 @@
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -79,6 +79,23 @@ public static class ZdcCatalogMapper
     private const string OofKey = "ZdcOof";
     private const string ProfileKeyPrefix = "ZdcProfile";
     private const string ReservedProfileKey = "ZdcReservedProfile";
+
+    internal static bool CanPreserveCatalogMetadata(string key, object? value)
+    {
+        if (key != CatalogMetadataKey) return false;
+        return value switch
+        {
+            IReadOnlyDictionary<string, object?> fields => fields.Keys.All(IsCatalogMetadataField),
+            JsonElement { ValueKind: JsonValueKind.Object } json =>
+                json.EnumerateObject().All(property => IsCatalogMetadataField(property.Name)),
+            _ => false
+        };
+    }
+
+    private static bool IsCatalogMetadataField(string key) => key is NodeKindKey or SourceKey or CatalogNameKey
+        or CatalogDescriptionKey or CatalogExtensionsKey or CscKey or OofKey or ReservedProfileKey
+        || (key.StartsWith(ProfileKeyPrefix, StringComparison.Ordinal) && key.Length == ProfileKeyPrefix.Length + 1
+            && key[^1] is >= 'A' and <= 'E');
 
     /// <summary>Builds the catalog record document for a parsed catalog.</summary>
     public static ZdcReportDocument BuildReport(ZdcCatalogReadResult readResult, ZdcDatabase database, string fileStem)
@@ -424,7 +441,7 @@ public static class ZdcCatalogMapper
         {
             ParentId = parentId,
             Size = size,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 

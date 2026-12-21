@@ -1,12 +1,12 @@
 using System.Linq;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using System.Text;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert;
@@ -194,7 +194,7 @@ public static class ZdcFixture
                 }
                 : null;
             using var catalog = new InMemoryCatalogRepository(await ReadRecordsAsync().ToArrayAsync(),
-                metadata is null ? null : new SkyCD.SDK.Properties.PropertiesCollection(metadata));
+                metadata is null ? null : new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(metadata));
             await plugin.WriteAsync(path, catalog);
             await using var file = File.OpenRead(path);
             await file.CopyToAsync(target);

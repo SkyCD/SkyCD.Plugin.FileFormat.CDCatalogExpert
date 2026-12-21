@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
@@ -10,8 +10,8 @@ using SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Import;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Tests;
@@ -93,7 +93,7 @@ public sealed class ZdcNativeFixtureTests
         {
             new("group", "SkyCD Fixtures", CatalogItemKind.Folder)
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection { [ZdcCatalogMapper.NodeKindKey] = "group" }
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [ZdcCatalogMapper.NodeKindKey] = "group" }
             },
             NewDisc("whole", null, "_skycd-source", "Shelf A1", "SKY-001", "2354770001"),
             NewDisc("audio", "group", "_Audio", "Drawer B2", "SKY-002", "2354770002")
@@ -173,7 +173,7 @@ public sealed class ZdcNativeFixtureTests
         new(id, name, CatalogItemKind.Media)
         {
             ParentId = parentId,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
             {
                 [ZdcCatalogMapper.ItemLocationKey] = new Dictionary<string, object?> { ["name"] = location },
                 [ZdcCatalogMapper.IndexCodeKey] = code,
@@ -196,7 +196,7 @@ public sealed class ZdcNativeFixtureTests
             {
                 ParentId = parentId,
                 Size = 100 + index,
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection { [ZdcCatalogMapper.AttributesKey] = "32" }
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [ZdcCatalogMapper.AttributesKey] = "32" }
             });
         }
     }
