@@ -1,18 +1,19 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using Xunit;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Export;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Exceptions;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Models;
 using SkyCD.Plugin.FileFormat.CDCatalogExpert.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.Plugin.FileFormat.CDCatalogExpert.Tests;
 
@@ -139,6 +140,19 @@ public sealed class ZdcWriterTests
                 Properties(document.Records[i]),
                 Properties(redocument.Records[i]));
         }
+    }
+
+    [Fact]
+    public async Task AssessmentCountsUnrepresentableCatalogMetadata()
+    {
+        using var catalog = new InMemoryCatalogRepository();
+        catalog.Properties["cdcatalogexpert.catalog"] = new Dictionary<string, object?> { ["ZdcCatalogName"] = "Native title" };
+        catalog.Properties["external"] = "Lost value";
+        var loss = await plugin.AssessDataLossAsync("catalog.zdc", catalog);
+        Assert.Equal(1, loss[FileFormatDataLossCategories.CatalogMetadata]);
+        catalog.Properties["cdcatalogexpert.catalog"] = new Dictionary<string, object?> { ["unknown"] = "Unrepresentable native field" };
+        loss = await plugin.AssessDataLossAsync("catalog.zdc", catalog);
+        Assert.Equal(2, loss[FileFormatDataLossCategories.CatalogMetadata]);
     }
 
     [Fact]
