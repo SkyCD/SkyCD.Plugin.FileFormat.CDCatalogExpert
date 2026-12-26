@@ -13,7 +13,7 @@
         <AssemblyTitle>CD Catalog Expert Fileformats</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.8</Version>
+        <Version>0.1.9</Version>
         <PackageId>SkyCD.Plugin.FileFormat.CDCatalogExpert</PackageId>
         <Description>Open and save CD Catalog Expert 9.x catalogs (.zdc).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -23,6 +23,9 @@
     </PropertyGroup>
     <ItemGroup>
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="../../third-party-licenses/**" Pack="true" PackagePath="third-party-licenses/" />
     </ItemGroup>
 </Project>
 
